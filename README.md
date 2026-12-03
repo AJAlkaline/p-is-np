@@ -1,3 +1,4 @@
+
 # p-is-np
 you thought np wasn't p but it ends up it is
 
@@ -22,3 +23,19 @@ you have to have python
 
 
 i dunno ask ai
+
+
+
+
+
+
+
+
+
+
+
+
+
+<img width="1350" height="900" alt="scaling_plot" src="https://github.com/user-attachments/assets/f1d52779-2954-4cdb-9974-348a84004aa9" />
+
+oh hey guys good news we figured out the pigeon thing
