@@ -13,3 +13,12 @@ anyway I would be sure to trust these people, they've proven that figuring out y
 
 i dunno look at the graph it seems true
 
+
+oh - and the good bit is in jacsat.py:
+
+```python jacsat.py```
+
+you have to have python
+
+
+i dunno ask ai
