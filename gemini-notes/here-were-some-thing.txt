@@ -1,0 +1,443 @@
+Here were some things from Gemini I found while looking at stack 3 that may be very interesting for our implementations:
+To solve \(\mathbf{J}^T \Delta \mathbf{x} = \Delta \mathbf{y} \pmod 2\) where `Jstack` stores input sensitivity vectors as rows (so `Jstack` is \(\mathbf{J}^{T}\) of shape `num_in_bits × num_out_bits`), **transpose the system so columns represent input variables, pack each row into a Python integer for fast bitwise XOR elimination, and solve using Gauss-Jordan elimination over GF(2)**.
+Because non-linear operations (like SHA-256 modular addition `+` or bitwise `Ch`/`Maj` functions) often cause `Jstack` to be **rank-deficient** (some rows become linearly dependent or all-zero), standard matrix inversion will fail. The implementation below handles rectangular and rank-deficient matrices gracefully by finding a minimum-weight particular solution (setting free variables to `0`).
+**1. GF(2) Linear Solver for** `Jstack`
+This solver takes `Jstack` (list of `num_in` rows, each of length `num_out`) and a target difference vector `dy` (length `num_out`), and returns `dx` (length `num_in`) such that `apply_jacobian(Jstack, dx) == dy`.
+**python**
+
+```
+def solve_gf2_jacobian(
+    Jstack: list[list[int]], dy: list[int]
+) -> tuple[list[int], int]:
+  """
+    Solves dx * Jstack = dy (mod 2) where Jstack has shape (num_in, num_out).
+    Returns (dx, rank). Raises ValueError if the system is inconsistent.
+    """
+  num_in = len(Jstack)
+  num_out = len(dy)
+
+  # 1. Transpose Jstack so rows = output equations, cols = input variables (dx)
+  # Pack each equation row into a single integer; augment with dy in bit `num_in`
+  aug_rows = []
+  for out_idx in range(num_out):
+    row_mask = 0
+    for in_idx in range(num_in):
+      if Jstack[in_idx][out_idx]:
+        row_mask |= 1 << in_idx
+    if dy[out_idx]:
+      row_mask |= 1 << num_in
+    aug_rows.append(row_mask)
+
+  # 2. Forward elimination & back-substitution (Reduced Row Echelon Form)
+  pivot_row = 0
+  pivots = {}  # maps col_idx -> row_idx
+
+  for col in range(num_in):
+    # Find a row at or below pivot_row with a 1 in `col`
+    sel = None
+    for r in range(pivot_row, num_out):
+      if (aug_rows[r] >> col) & 1:
+        sel = r
+        break
+
+    if sel is None:
+      # Column is linearly dependent (free variable due to rank deficiency)
+      continue
+
+    # Swap selected row into pivot position
+    aug_rows[pivot_row], aug_rows[sel] = aug_rows[sel], aug_rows[pivot_row]
+    pivots[col] = pivot_row
+
+    # Eliminate `col` from ALL other rows (Gauss-Jordan)
+    for r in range(num_out):
+      if r != pivot_row and ((aug_rows[r] >> col) & 1):
+        aug_rows[r] ^= aug_rows[pivot_row]
+
+    pivot_row += 1
+    if pivot_row == num_out:
+      break
+
+  # 3. Check for inconsistency (0 = 1 in any non-pivot row)
+  for r in range(pivot_row, num_out):
+    if (aug_rows[r] >> num_in) & 1:
+      raise ValueError("System is inconsistent over GF(2): no exact dx exists.")
+
+  # 4. Extract solution (free variables default to 0)
+  dx = [0] * num_in
+  for col, r in pivots.items():
+    dx[col] = (aug_rows[r] >> num_in) & 1
+
+  return dx, len(pivots)
+```
+
+Use code with caution.
+**2. Handling Non-Linear Operations (Iterative Newton-like Updates)**
+When your target function contains integer addition (`+` mod 2³²) or Boolean rounds (like SHA-256), `Jstack` is only valid locally because carries change when bits flip. Use an **iterative damped/hybrid update loop** to handle non-linearities and rank deficiency:
+
+*   **Rank Deficiency (**`rank < num_in`**):** When SHA-256 rounds mix bits non-linearly, two input bit flips may temporarily produce the same output flip at a given base point. Setting free variables to `0` gives the **sparsest** step \(\Delta \mathbf{x}\), which flips the fewest bits and minimizes unwanted carry-chain side effects.
+    
+*   **Inconsistent Systems (**`ValueError`**):** In non-linear functions, a target \(\Delta \mathbf{y}\) may fall outside the column space of the local Jacobian. If `solve_gf2_jacobian` raises `ValueError`, either **stack multiple signatures** (which adds more rows to `aug_rows` to overdetermine the system) or **project onto the consistent subspace** by ignoring inconsistent equations (simply comment out step 3 in the solver to get a best-effort least-squares-like approximation over GF(2)).
+    
+*   **Iterative Refinement Loop:** Recompute `Jstack` at each new candidate state \(\mathbf{x}_{k+1} = \mathbf{x}_k \oplus \Delta \mathbf{x}\), stopping as soon as the Hamming weight of \(\Delta \mathbf{y}\) stops decreasing (indicating a local non-linear barrier).
+    
+
+**python**
+
+```
+def newton_gf2_step(f, x_bits, target_bits, build_jacobian_fn):
+  curr_bits = f(x_bits)
+  dy = [a ^ b for a, b in zip(curr_bits, target_bits)]
+
+  if not any(dy):
+    return x_bits, 0  # Already matched
+
+  Jstack = build_jacobian_fn(x_bits)
+
+  # Remove step 3 in solve_gf2_jacobian if you want approximate steps on inconsistent dy
+  dx, rank = solve_gf2_jacobian(Jstack, dy)
+
+  next_x = [a ^ b for a, b in zip(x_bits, dx)]
+  next_dy = [a ^ b for a, b in zip(f(next_x), target_bits)]
+  return next_x, sum(next_dy)
+```
+
+Use code with caution.
+**3. Practical Notes for Multi-Signature** `Jstack`
+
+*   **Matrix Dimensions:** In your snippet, looping over `len(sigs)` appends `256` rows per signature if you perturb `V2w` (which is independent per signature), or `256` rows total if you perturb the shared private key `d32`. Make sure `num_in` matches the exact number of perturbed bits (`256` for `d32`), while `num_out` equals `256 * len(sigs)` when stacking multiple signatures.
+    
+*   **Performance:** Packing rows into Python integers allows bitwise XOR across hundreds of columns in a single C-level CPU instruction, solving a `256 × 1024` GF(2) system in under a millisecond.
+    
+
+If you'd like to adapt this solver directly to your multi-signature loop, let me know:
+
+*   Whether you want the **nullspace basis vectors** (homogeneous solutions where \(\mathbf{J}^T \Delta \mathbf{x} = \mathbf{0}\)) to explore equivalent bit flips when `rank < 256`
+    
+*   If you are solving across **stacked signatures** (`num_out = 256 * len(sigs)`) so we can match the exact indexing of `Jstack` and `dy`
+    
+*   To extract both the **particular solution** and the **nullspace basis vectors** across **stacked signatures** (`num_out = 256 * len(sigs)`), structure `Jstack` so each of the 256 rows corresponds to one shared private key bit (`d32`) and contains `256 * len(sigs)` output bits concatenated across all signatures.
+    **1. Building a Stacked Multi-Signature** `Jstack`
+    When perturbing a shared 256-bit input (`d32`) across multiple signatures, loop over the 256 input bits in the outer loop (or concatenate columns across signatures) so `Jstack` has exact dimensions `256 × (256 * len(sigs))`.
+    **python**
+    
+    ```
+    def build_stacked_jacobian(
+        sigs: list, d: int, b2_entry_state, b2_window_out_full, alpha, beta, N: int
+    ) -> tuple[list[list[int]], list[int]]:
+      """
+        Builds a 256 x (256 * len(sigs)) GF(2) Jacobian for a shared 256-bit secret d,
+        along with the stacked baseline output bits.
+        """
+      d32 = d.to_bytes(32, "big")
+      # Initialize 256 rows (one per bit of d32)
+      Jstack = [[] for _ in range(256)]
+      stacked_base_bits = []
+    
+      for r, s, z in sigs:
+        z32 = z.to_bytes(32, "big")
+        ki = int(alpha(z, s) + beta(r, s) * d) % N
+        ki_bytes = ki.to_bytes(32, "big")
+        V2w = [int.from_bytes(ki_bytes[4 * w : 4 * w + 4], "big") for w in range(8)]
+    
+        st8 = b2_entry_state(d32, z32)
+        base_out = b2_window_out_full(st8, V2w, d32)
+        base_bits = [(w >> b) & 1 for w in base_out for b in range(32)]
+        stacked_base_bits.extend(base_bits)
+    
+        # Perturb each bit j of the shared private key d32
+        d_arr = bytearray(d32)
+        for j in range(256):
+          byte_idx, bit_idx = j // 8, 7 - (j % 8)
+          d_arr[byte_idx] ^= 1 << bit_idx  # Flip bit j
+    
+          # Recompute state/output under perturbed d
+          d_pert = bytes(d_arr)
+          st8_pert = b2_entry_state(d_pert, z32)
+          out_pert = b2_window_out_full(st8_pert, V2w, d_pert)
+          bits = [(w >> b) & 1 for w in out_pert for b in range(32)]
+    
+          # Append this signature's 256 diff bits to row j
+          Jstack[j].extend(x ^ y for x, y in zip(bits, base_bits))
+    
+          d_arr[byte_idx] ^= 1 << bit_idx  # Restore bit j
+    
+      return Jstack, stacked_base_bits
+    ```
+    
+    Use code with caution.
+    **2. GF(2) Solver with Nullspace Extraction**
+    After reducing the augmented matrix to Reduced Row Echelon Form (RREF), any column `col` without a pivot corresponds to a **free variable**. Setting one free variable to `1` (and all other free variables to `0`) yields a basis vector \(\mathbf{v}\) in the nullspace where \(\mathbf{J}^T \mathbf{v} = \mathbf{0} \pmod 2\).
+    **python**
+    
+    ```
+    def solve_gf2_with_nullspace(
+        Jstack: list[list[int]], dy: list[int], strict: bool = False
+    ) -> tuple[list[int], list[list[int]], int]:
+      """
+        Solves dx * Jstack = dy (mod 2) for stacked outputs.
+        - strict=True raises ValueError if dy is inconsistent; strict=False returns best-effort projection.
+        Returns (particular_dx, nullspace_basis, rank).
+        """
+      num_in = len(Jstack)  # 256
+      num_out = len(dy)  # 256 * len(sigs)
+    
+      if any(len(row) != num_out for row in Jstack):
+        raise ValueError(
+            "All rows in Jstack must match len(dy) = 256 * len(sigs)."
+        )
+    
+      # 1. Transpose and pack equations into integers
+      aug_rows = []
+      for out_idx in range(num_out):
+        row_mask = 0
+        for in_idx in range(num_in):
+          if Jstack[in_idx][out_idx]:
+            row_mask |= 1 << in_idx
+        if dy[out_idx]:
+          row_mask |= 1 << num_in
+        aug_rows.append(row_mask)
+    
+      # 2. Gauss-Jordan Elimination to RREF
+      pivot_row = 0
+      pivots = {}  # col_idx -> row_idx
+    
+      for col in range(num_in):
+        sel = next(
+            (r for r in range(pivot_row, num_out) if (aug_rows[r] >> col) & 1), None
+        )
+        if sel is None:
+          continue
+    
+        aug_rows[pivot_row], aug_rows[sel] = aug_rows[sel], aug_rows[pivot_row]
+        pivots[col] = pivot_row
+    
+        for r in range(num_out):
+          if r != pivot_row and ((aug_rows[r] >> col) & 1):
+            aug_rows[r] ^= aug_rows[pivot_row]
+    
+        pivot_row += 1
+        if pivot_row == num_out:
+          break
+    
+      # 3. Optional strict consistency check
+      if strict:
+        for r in range(pivot_row, num_out):
+          if (aug_rows[r] >> num_in) & 1:
+            raise ValueError("Inconsistent system over GF(2).")
+    
+      # 4. Particular solution (all free variables = 0)
+      dx_particular = [0] * num_in
+      for col, r in pivots.items():
+        dx_particular[col] = (aug_rows[r] >> num_in) & 1
+    
+      # 5. Extract Nullspace Basis (one vector per free variable)
+      free_cols = [c for c in range(num_in) if c not in pivots]
+      nullspace_basis = []
+    
+      for f_col in free_cols:
+        vec = [0] * num_in
+        vec[f_col] = 1
+        # For each pivot variable, set its bit if the pivot row has a 1 in f_col
+        for p_col, r in pivots.items():
+          if (aug_rows[r] >> f_col) & 1:
+            vec[p_col] = 1
+        nullspace_basis.append(vec)
+    
+      return dx_particular, nullspace_basis, len(pivots)
+    ```
+    
+    Use code with caution.
+    **3. Combining Particular Solutions with Nullspace Vectors**
+    Once you have `dx_particular` and `nullspace_basis` (of size `k = 256 - rank`):
+    
+    *   **Equivalent Linear Steps:** Any linear combination \(\Delta \mathbf{x} = \Delta \mathbf{x}_{\text{part}} \oplus \bigoplus_{i \in S} \mathbf{v}_i\) produces the **exact same linear output change** \(\Delta \mathbf{y}\) under the local Jacobian.
+        
+    *   **Exploring Non-Linear Carries:** If `dx_particular` fails to reduce the actual non-linear residual because of integer addition carries in SHA-256, iterate through the nullspace basis vectors (or small combinations of 1–2 basis vectors) and test `d ^ dx_candidate` against the real function to find the step that best respects the non-linear carry behavior.
+        
+    *   **Overdetermining with More Signatures:** As you increase `len(sigs)`, `num_out` grows by `256` per signature, rapidly shrinking `len(nullspace_basis)` toward `0` and pinning down the unique bit flips.
+        
+    
+    If you'd like to refine the candidate search step, let me know:
+    *   Whether you want a **nullspace search helper** that scores candidate perturbations `dx_particular ^ v` against the true non-linear residual
+        
+    *   How `V2w` **depends on** `d` in your model (whether `V2w` should also be recomputed inside the `j` perturbation loop when `d` changes)
+        
+*     
+    
+
+To **structure** `target_bits` **for known SHA-256 constants/padding or state comparisons** and **parallelize the** `256 * len(sigs)` **Jacobian construction across CPU cores**, format your target words using the exact same LSB-first 32-bit word unpacking as `base_bits` and distribute the 256 bit-perturbation tasks via `concurrent.futures.ProcessPoolExecutor`.
+**1. Defining** `target_bits` **(Padding, Constants, or State Match)**
+Your bit-unpacking loop (`[(w >> b) & 1 for w in out for b in range(32)]`) extracts **32-bit words in big-endian word order, with LSB-first bit ordering inside each word**. Your `target_bits` vector must follow this exact convention across all stacked signatures:
+
+*   **Matching Known SHA-256 Padding / Constants:** If `b2_window_out_full` outputs 8 × 32-bit words per signature that should match a known target word list `target_words` (e.g., standard SHA-256 padding words `[0x80000000, 0, 0, 0, 0, 0, 0, 0x00000200]` or initial vector constants), unpack them identically and tile across `len(sigs)`:
+    
+
+**python**
+
+```
+def make_constant_target(
+    target_words_per_sig: list[int], num_sigs: int
+) -> list[int]:
+  single_sig_bits = [
+      (w >> b) & 1 for w in target_words_per_sig for b in range(32)
+  ]
+  return single_sig_bits * num_sigs
+```
+
+Use code with caution.
+
+*   **Matching an Independent Target Function (State Consistency):** If `b2_window_out_full` should equal another state computation `expected_state_fn(d, z32)` (such as matching the RFC 6979 HMAC-DRBG `V` block against the candidate `ki` derived from `(r, s, z, d)`), compute `dy` directly as the residual between the two functions at `d_curr`:
+    
+
+**python**
+
+```
+def eval_residual_dy(
+    sigs: list,
+    d_curr: int,
+    b2_entry_state,
+    b2_window_out_full,
+    expected_fn,
+    alpha,
+    beta,
+    N: int,
+) -> list[int]:
+  d32 = d_curr.to_bytes(32, "big")
+  dy = []
+  for r, s, z in sigs:
+    z32 = z.to_bytes(32, "big")
+    ki = int(alpha(z, s) + beta(r, s) * d_curr) % N
+    ki_bytes = ki.to_bytes(32, "big")
+    V2w = [int.from_bytes(ki_bytes[4 * w : 4 * w + 4], "big") for w in range(8)]
+
+    st8 = b2_entry_state(d32, z32)
+    out_actual = b2_window_out_full(st8, V2w, d32)
+    out_target = expected_fn(d32, z32)
+
+    # XOR word-by-word first, then unpack bits (8x faster than unpacking both)
+    diff_words = [a ^ b for a, b in zip(out_actual, out_target)]
+    dy.extend((w >> b) & 1 for w in diff_words for b in range(32))
+  return dy
+```
+
+Use code with caution.
+_(Note: If both sides of the equation depend on_ `d`_, use the difference Jacobian \(\mathbf{J}_{\text{actual}} \oplus \mathbf{J}_{\text{target}}\) by XORing_ `out_pert` _with_ `expected_fn(d_pert, z32)` _inside the perturbation loop.)_
+**2. Parallelizing the Jacobian Build (**`ProcessPoolExecutor`**)**
+Because each of the 256 bit flips (`j = 0..255`) is completely independent, you can parallelize across all CPU cores using `ProcessPoolExecutor`. Grouping the work by bit index `j` (so each worker computes one complete row of length `256 * len(sigs)`) minimizes inter-process pickling overhead.
+**python**
+
+```
+from concurrent.futures import ProcessPoolExecutor
+import os
+
+# Module-level worker state for zero-copy fork/spawn efficiency
+_WORKER_CTX = {}
+
+
+def _init_worker(
+    sigs, d, base_outs, b2_entry_state, b2_window_out_full, alpha, beta, N
+):
+  _WORKER_CTX["sigs"] = sigs
+  _WORKER_CTX["d"] = d
+  _WORKER_CTX["base_outs"] = base_outs
+  _WORKER_CTX["b2_entry_state"] = b2_entry_state
+  _WORKER_CTX["b2_window_out_full"] = b2_window_out_full
+  _WORKER_CTX["alpha"] = alpha
+  _WORKER_CTX["beta"] = beta
+  _WORKER_CTX["N"] = N
+
+
+def _compute_jacobian_row(j: int) -> list[int]:
+  """Computes row j of Jstack across all signatures."""
+  ctx = _WORKER_CTX
+  d_pert_int = ctx["d"] ^ (1 << (255 - j))
+  d_pert = d_pert_int.to_bytes(32, "big")
+
+  b2_entry = ctx["b2_entry_state"]
+  b2_win = ctx["b2_window_out_full"]
+  alpha = ctx["alpha"]
+  beta = ctx["beta"]
+  N = ctx["N"]
+
+  row = []
+  for (r, s, z), base_out in zip(ctx["sigs"], ctx["base_outs"]):
+    z32 = z.to_bytes(32, "big")
+    ki_pert = int(alpha(z, s) + beta(r, s) * d_pert_int) % N
+    ki_pert_bytes = ki_pert.to_bytes(32, "big")
+    V2w_pert = [
+        int.from_bytes(ki_pert_bytes[4 * w : 4 * w + 4], "big")
+        for w in range(8)
+    ]
+
+    st8_pert = b2_entry(d_pert, z32)
+    out_pert = b2_win(st8_pert, V2w_pert, d_pert)
+
+    # XOR 32-bit integers before unpacking into bits
+    diff_words = [a ^ b for a, b in zip(out_pert, base_out)]
+    row.extend((w >> b) & 1 for w in diff_words for b in range(32))
+
+  return row
+
+
+def build_jacobian_parallel(
+    sigs: list,
+    d: int,
+    b2_entry_state,
+    b2_window_out_full,
+    alpha,
+    beta,
+    N: int,
+    workers: int | None = None,
+) -> tuple[list[list[int]], list[int]]:
+  """Builds the 256 x (256 * len(sigs)) Jacobian across multiple CPU cores."""
+  d32 = d.to_bytes(32, "big")
+  base_outs = []
+  stacked_base_bits = []
+
+  for r, s, z in sigs:
+    z32 = z.to_bytes(32, "big")
+    ki = int(alpha(z, s) + beta(r, s) * d) % N
+    ki_bytes = ki.to_bytes(32, "big")
+    V2w = [int.from_bytes(ki_bytes[4 * w : 4 * w + 4], "big") for w in range(8)]
+
+    st8 = b2_entry_state(d32, z32)
+    base_out = b2_window_out_full(st8, V2w, d32)
+    base_outs.append(base_out)
+    stacked_base_bits.extend((w >> b) & 1 for w in base_out for b in range(32))
+
+  num_workers = workers or os.cpu_count() or 4
+  with ProcessPoolExecutor(
+      max_workers=num_workers,
+      initializer=_init_worker,
+      initargs=(
+          sigs,
+          d,
+          base_outs,
+          b2_entry_state,
+          b2_window_out_full,
+          alpha,
+          beta,
+          N,
+      ),
+  ) as executor:
+    # chunksize=8 reduces IPC scheduling overhead across 256 tasks
+    Jstack = list(executor.map(_compute_jacobian_row, range(256), chunksize=8))
+
+  return Jstack, stacked_base_bits
+```
+
+Use code with caution.
+**Key Performance & Serialization Details**
+
+*   **Word-Level XOR Optimization:** Computing `diff_words = [a ^ b for a, b in zip(out_pert, base_out)]` first performs only **8 integer XORs** per signature instead of unpacking two 256-bit lists and zipping 256 elements, cutting Python loop overhead in half.
+    
+*   **Top-Level Function Requirement:** Ensure `b2_entry_state`, `b2_window_out_full`, `alpha`, and `beta` are defined at the top level of your module (not as nested closures or `lambda` functions) so `ProcessPoolExecutor` can pickle them cleanly across worker processes.
+    
+
+If you want to connect everything into a single end-to-end driver script or optimize further, let me know:
+
+*   Whether your target check compares `b2_window_out_full` **against a fixed padding/constant block** or against a **second** `d`**-dependent function** (so we include the difference Jacobian if needed)
+    
+*   If you want to **vectorize the SHA-256 compression rounds in NumPy** (`uint32` arrays) so all 256 perturbations run simultaneously in a single SIMD pass without `multiprocessing`
+    
+*

@@ -1,0 +1,218 @@
+Maybe this can help: To solve a system of Boolean equations \(\mathbf{f}(\mathbf{x}) = \mathbf{0}\) over **GF(2)**, **you replace continuous derivatives with finite-difference bit flips and solve a linear XOR system at each iteration**.
+Because addition and subtraction are identical in GF(2) (both are bitwise XOR, \(\oplus \)), Newton's method becomes a discrete bit-flipping algorithm that converges in a single step for linear systems and acts as a guided local search for nonlinear bitwise functions.
+**1. The GF(2) Newton Update Rule**
+Given a vector-valued Boolean function \(\mathbf{f}: \text{GF}(2)^n \to \text{GF}(2)^m\) and an initial bit vector \(\mathbf{x}_{0}\):
+
+1.  **Compute the residual:** Evaluate \(\mathbf{y}_k = \mathbf{f}(\mathbf{x}_k)\). This binary vector shows which equations are currently unsatisfied (`1`) versus satisfied (`0`).
+    
+2.  **Build the Boolean Jacobian \(\mathbf{J}(\mathbf{x}_k)\):** Flip each input bit \(j \in \{0, \dots, n-1\}\) one at a time and record which output bits change:  
+    \(\mathbf{J}_{:,j}=\mathbf{f}(\mathbf{x}_{k}\oplus \mathbf{e}_{j})\oplus \mathbf{f}(\mathbf{x}_{k})\)
+    
+3.  **Solve the linear XOR system:** Find a bit-flip mask \(\Delta \mathbf{x}\) that cancels out the residual:  
+    \(\mathbf{J}(\mathbf{x}_{k})\,\Delta \mathbf{x}=\mathbf{y}_{k}\mathinner{\;\left(\mod \,2\right)}\)
+    
+4.  **Update the state:** Toggle the active bits in \(\Delta \mathbf{x}\) using bitwise XOR:  
+    \(\mathbf{x}_{k+1}=\mathbf{x}_{k}\oplus \Delta \mathbf{x}\)
+    
+
+**2. Concrete 2-Variable Example**
+Solve the nonlinear Boolean system:  
+\(f_{1}(x_{1},x_{2})=(x_{1}\land x_{2})\oplus x_{1}\oplus 1=0\)  
+\(f_{2}(x_{1},x_{2})=x_{1}\oplus x_{2}\oplus 1=0\)
+
+*   **Start at \(\mathbf{x}_0 = (0, 0)\):**
+    *   Evaluate \(\mathbf{f}(0, 0) = (1, 1)\). Both equations are unsatisfied.
+        
+*   **Compute the Jacobian at \((0, 0)\):**
+    *   Flip \(x_{1}\): \(\mathbf{f}(1, 0) = (0, 0) \implies \text{Col}_1 = (0, 0) \oplus (1, 1) = (1, 1)\).
+        
+    *   Flip \(x_{2}\): \(\mathbf{f}(0, 1) = (1, 0) \implies \text{Col}_2 = (1, 0) \oplus (1, 1) = (0, 1)\).
+        
+    *   Assemble \(\mathbf{J}(0, 0) = \begin{bmatrix} 1 & 0 \\ 1 & 1 \end{bmatrix}\).
+        
+*   **Solve \(\mathbf{J} \, \Delta \mathbf{x} = \mathbf{f}(0, 0)\):**  
+    \(\left[\begin{matrix}1&0\\ 1&1\end{matrix}\right]\left[\begin{matrix}\Delta x_{1}\\ \Delta x_{2}\end{matrix}\right]=\left[\begin{matrix}1\\ 1\end{matrix}\right]\mathinner{\;\left(\mod \,2\right)}\)  
+    Row 1 gives \(\Delta x_1 = 1\). Row 2 gives \(1 \oplus \Delta x_2 = 1 \implies \Delta x_2 = 0\).
+    
+*   **Update and verify:**
+    *   \(\mathbf{x}_1 = (0, 0) \oplus (1, 0) = (1, 0)\).
+        
+    *   Check \(\mathbf{f}(1, 0) = ((1 \land 0) \oplus 1 \oplus 1,\; 1 \oplus 0 \oplus 1) = (0, 0)\). Exact root found in one step.
+        
+
+**3. Key Differences from Continuous Newton's Method**
+Because GF(2) has no fractions or infinitely small step sizes, solving nonlinear systems over GF(2) introduces three distinct behaviors:
+
+*   **No Step-Size Damping (\(\alpha \in (0, 1)\)):** In real numbers, you can take a half-step (\(0.5\,\Delta \mathbf{x}\)) if a full Newton step overshoots. In GF(2), every bit flip is discrete (`0` or `1`). If \(\Delta \mathbf{x}\) has a high Hamming weight, flipping dozens of bits simultaneously can trigger cascading `AND` gates or integer addition carries, causing the residual to bounce instead of shrink.
+    
+*   **Frequent Rank Deficiency:** Whenever an `AND` gate has a `0` input (e.g., \(x_1 \land x_2\) when \(x_2 = 0\)), the partial derivative with respect to \(x_{1}\) vanishes locally. This creates zero columns and linearly dependent rows in \(\mathbf{J}\), making nullspace exploration essential.
+    
+*   **Inconsistent Linear Steps:** Near a nonlinear barrier, the target residual \(\mathbf{y}_{k}\) may fall outside the column space of \(\mathbf{J}(\mathbf{x}_k)\). Instead of aborting, solvers drop inconsistent rows (solving a maximal consistent subset) or flip a single random variable to escape the local plateau.
+    
+
+**4. Complete Minimal Solver in Python**
+This self-contained example packs bit vectors into Python integers for fast XOR Gauss-Jordan elimination and solves a nonlinear system iteratively:
+**python**
+
+```
+def solve_system_gf2(f, n_bits: int, x0: int = 0, max_iters: int = 20) -> int:
+  """
+    Solves f(x) == 0 over GF(2) where x is an n-bit integer and f returns an m-bit integer.
+    """
+  x = x0
+  for step in range(max_iters):
+    y = f(x)
+    if y == 0:
+      return x  # Exact solution found
+
+    # 1. Build Jacobian columns (each col j is an m-bit integer)
+    cols = [f(x ^ (1 << j)) ^ y for j in range(n_bits)]
+
+    # 2. Transpose into m equation rows augmented with y in bit n_bits
+    m_bits = max(y.bit_length(), *(c.bit_length() for c in cols))
+    rows = []
+    for r in range(m_bits):
+      row_mask = sum(((cols[c] >> r) & 1) << c for c in range(n_bits))
+      if (y >> r) & 1:
+        row_mask |= 1 << n_bits
+      rows.append(row_mask)
+
+    # 3. Gauss-Jordan elimination to RREF
+    pivots = {}
+    p_row = 0
+    for c in range(n_bits):
+      sel = next(
+          (r for r in range(p_row, len(rows)) if (rows[r] >> c) & 1), None
+      )
+      if sel is None:
+        continue
+      rows[p_row], rows[sel] = rows[sel], rows[p_row]
+      pivots[c] = p_row
+      for r in range(len(rows)):
+        if r != p_row and ((rows[r] >> c) & 1):
+          rows[r] ^= rows[p_row]
+      p_row += 1
+
+    # 4. Extract minimum-weight particular step (free variables = 0)
+    dx = 0
+    for c, r in pivots.items():
+      if (rows[r] >> n_bits) & 1:
+        dx |= 1 << c
+
+    # Escape local stall if dx == 0 (inconsistent system)
+    if dx == 0:
+      dx = 1 << (step % n_bits)
+
+    x ^= dx
+
+  return x
+```
+
+Use code with caution.
+If you'd like to adapt this solver to a specific algebraic structure, let me know:
+
+*   Whether you want to **add damped / sparse-step selection** (testing low-Hamming-weight combinations of nullspace vectors when `y` increases after `x ^= dx`)
+    
+*   If your equations are given as **Algebraic Normal Form (ANF) polynomials** rather than a black-box function `f(x)`
+    
+
+When your Boolean equations are given explicitly in **Algebraic Normal Form (ANF)**—polynomials over \(\text{GF}(2)\) built from XOR sums of AND monomials (like \(x_1 x_2 \oplus x_3 \oplus 1\))—**you do not need to perturb inputs one bit at a time to approximate the Jacobian**. Instead, you can **compute the exact symbolic partial derivatives directly from the polynomial structure and evaluate them rapidly using bitwise operations**.
+**1. Symbolic Differentiation of ANF Polynomials**
+In \(\text{GF}(2)\), every variable satisfies \(x_j^2 = x_j\), so every ANF polynomial is **multilinear** (no variable ever appears with an exponent higher than 1). Taking the partial derivative \(\frac{\partial f}{\partial x_{j}}\) follows a simple, exact rule:
+
+*   **Keep only monomials containing \(x_{j}\):** Every term that does not include \(x_{j}\) vanishes (becomes `0`).
+    
+*   **Drop \(x_{j}\) from those monomials:** Replace \(x_{j}\) with `1` in every remaining term.
+    
+
+For example, consider the polynomial:  
+\(f(x_{0},x_{1},x_{2})=x_{0}x_{1}x_{2}\oplus x_{0}x_{2}\oplus x_{1}\oplus 1\)
+
+*   \(\frac{\partial f}{\partial x_0} = x_1 x_2 \oplus x_2\) (kept \(x_{0}x_{1}x_{2}\) and \(x_{0}x_{2}\), dropped \(x_{0}\)).
+    
+*   \(\frac{\partial f}{\partial x_1} = x_0 x_2 \oplus 1\) (kept \(x_{0}x_{1}x_{2}\) and \(x_{1}\), dropped \(x_{1}\)).
+    
+*   \(\frac{\partial f}{\partial x_2} = x_0 x_1 \oplus x_0\) (kept \(x_{0}x_{1}x_{2}\) and \(x_{0}x_{2}\), dropped \(x_{2}\)).
+    
+
+**2. Bitmask Representation & Fast Jacobian Construction in Python**
+Represent each monomial as an integer bitmask where bit \(j\) is `1` if variable \(x_{j}\) is in the product (with `0` representing the constant term `1`). An entire ANF polynomial is simply a `set` (or list) of monomial bitmasks:
+
+*   **Differentiation (**`anf_derivative`**):** Filter for monomials where `(m >> j) & 1` is `1`, and clear bit `j` using `m ^ (1 << j)`.
+    
+*   **Evaluation (**`eval_anf`**):** A monomial `m` evaluates to `1` at state `x` if and only if all of its variables are `1` in `x`—which is a single bitwise check `(x & m) == m`.
+    
+
+**python**
+
+```
+# Represent an ANF polynomial as a list/set of integer monomial bitmasks:
+# Example: f(x0, x1, x2) = (x0 & x1 & x2) ^ (x0 & x2) ^ x1 ^ 1
+# Monomials: 0b111 (7), 0b101 (5), 0b010 (2), 0b000 (0)
+f_poly = [0b111, 0b101, 0b010, 0b000]
+
+
+def anf_derivative(poly: list[int], var_idx: int) -> list[int]:
+  """Computes exact symbolic partial derivative df / dx_{var_idx} over GF(2)."""
+  bit = 1 << var_idx
+  # Keep monomials containing var_idx and remove var_idx from the product
+  deriv = [m ^ bit for m in poly if (m & bit)]
+  # Cancel duplicate monomials (since m ^ m = 0 in GF(2))
+  unique_terms = set()
+  for m in deriv:
+    if m in unique_terms:
+      unique_terms.remove(m)
+    else:
+      unique_terms.add(m)
+  return list(unique_terms)
+
+
+def eval_anf(poly: list[int], x: int) -> int:
+  """Evaluates an ANF polynomial at assignment bitmask x."""
+  acc = 0
+  for m in poly:
+    if (x & m) == m:  # True iff every variable in monomial m is 1 in x
+      acc ^= 1
+  return acc
+
+
+def build_anf_jacobian_system(polys: list[list[int]], n_vars: int):
+  """
+    Precomputes the symbolic Jacobian matrix J[eq_idx][var_idx] once,
+    returning a fast evaluator function J(x) -> list[int] (row bitmasks).
+    """
+  # Precompute symbolic partial derivatives once before solving
+  sym_J = [
+      [anf_derivative(poly, j) for j in range(n_vars)] for poly in polys
+  ]
+
+  def eval_jacobian_rows(x: int) -> list[int]:
+    rows = []
+    for eq_derivs in sym_J:
+      row_mask = 0
+      for j, d_poly in enumerate(eq_derivs):
+        if eval_anf(d_poly, x):
+          row_mask |= 1 << j
+      rows.append(row_mask)
+    return rows
+
+  return eval_jacobian_rows
+```
+
+Use code with caution.
+**3. Why Symbolic ANF Jacobians Beat Black-Box Perturbations**
+
+*   **Precomputed Once:** You differentiate the polynomials **once** up front. During the Newton loop, you only evaluate the sparse derivative polynomials at `x` instead of running `n_vars` full black-box simulations per step.
+    
+*   **Direct Linearization (Relinearization / XL):** Because ANF polynomials explicitly expose their algebraic degree, you can see immediately which equations are already linear (all monomials have `.bit_count() <= 1`) and isolate nonlinear terms (`m.bit_count() >= 2`) to guide variable branching or feed into **Gröbner basis / XL** solvers.
+    
+*   **Bit-Sliced Parallel Evaluation:** Because `eval_anf` uses `(x & m) == m`, you can evaluate an ANF system across **64 or 256 candidate states simultaneously** by storing one bit per candidate across integer words (bit-slicing).
+    
+
+If you are working with ANF polynomials in your solver, let me know:
+
+*   How your equations are currently formatted (e.g., **string expressions** like `"x0*x1 + x2 + 1"`, **truth tables** to convert via Möbius transform, or **SageMath/SymPy Boolean polynomials**)
+    
+*   Whether you want a **bit-sliced ANF evaluator** to score multiple nullspace candidates simultaneously in a single pass
+    
+*

@@ -1,0 +1,186 @@
+In linear algebra—and specifically in **GF(2) Boolean Jacobians** and **SAT solving**—**nullspace variables** (more formally called **free variables** or **nullspace basis vectors**) **represent the degrees of freedom left over when a system of equations does not uniquely pin down every input variable**.
+When you reduce a matrix using Gaussian elimination, every input variable falls into one of two categories: **pivot variables** or **free variables**.
+**1. Pivot Variables vs. Free (Nullspace) Variables**
+Suppose you have a linear system \(\mathbf{A}\mathbf{x} = \mathbf{b}\) over GF(2) (where addition is XOR and multiplication is AND). After row-reducing \(\mathbf{A}\) into Reduced Row Echelon Form (RREF):
+
+*   **Pivot Variables (Dependent):** Columns that contain a leading `1` (a pivot). Their values are strictly locked in by the equations and the choices you make for the free variables.
+    
+*   **Free Variables (Independent):** Columns _without_ a leading `1`. You can freely assign any value (`0` or `1`) to these variables, and the system will still remain consistent.
+    
+
+If you have \(n\) total input variables and the matrix has rank \(r\), there are always **\(n - r\) free variables**.
+**2. How Free Variables Generate the Nullspace**
+The **nullspace** (or kernel) of a matrix \(\mathbf{A}\) is the set of all input vectors \(\mathbf{v}\) that produce zero output:  
+\(\mathbf{Av}=\mathbf{0}\mathinner{\;\left(\mod \,2\right)}\)
+Each free variable generates one **nullspace basis vector**:
+
+1.  Pick one free variable and set it to `1`.
+    
+2.  Set all other free variables to `0`.
+    
+3.  Solve for the pivot variables so the entire output equals `0`.
+    
+
+Because there are \(n - r\) free variables, you get \(n - r\) basis vectors \(\{\mathbf{v}_1, \mathbf{v}_2, \dots, \mathbf{v}_{n-r}\}\). Every possible vector in the nullspace is just an XOR combination of these basis vectors, meaning there are exactly **\(2^{n-r}\)** vectors in the nullspace.
+**3. Concrete Example Over GF(2)**
+Consider a small 2-equation system with 4 input variables \((x_1, x_2, x_3, x_4)\) already in RREF:  
+\(x_{1}\oplus x_{2}\oplus x_{4}=0\)  
+\(x_{3}\oplus x_{4}=0\)
+
+*   **Pivot variables:** \(x_{1}\) (leading `1` in row 1) and \(x_{3}\) (leading `1` in row 2).
+    
+*   **Free variables:** \(x_{2}\) and \(x_{4}\) (columns 2 and 4 have no pivots).
+    
+
+To extract the two nullspace basis vectors:
+
+*   **Vector 1 (set \(x_2 = 1, x_4 = 0\)):**
+    *   Row 2 gives \(x_3 \oplus 0 = 0 \implies x_3 = 0\).
+        
+    *   Row 1 gives \(x_1 \oplus 1 \oplus 0 = 0 \implies x_1 = 1\).
+        
+    *   **Basis vector \(\mathbf{v}_1 = [1, 1, 0, 0]\).**
+        
+*   **Vector 2 (set \(x_2 = 0, x_4 = 1\)):**
+    *   Row 2 gives \(x_3 \oplus 1 = 0 \implies x_3 = 1\).
+        
+    *   Row 1 gives \(x_1 \oplus 0 \oplus 1 = 0 \implies x_1 = 1\).
+        
+    *   **Basis vector \(\mathbf{v}_2 = [1, 0, 1, 1]\).**
+        
+
+Any combination of \(\mathbf{v}_{1}\) and \(\mathbf{v}_{2}\)—such as \([0, 0, 0, 0]\), \([1, 1, 0, 0]\), \([1, 0, 1, 1]\), or \([0, 1, 1, 1]\)—satisfies the system without changing the output.
+**4. Why Nullspace Variables Matter in Your Workflows**
+
+*   **In GF(2) Jacobian Solvers (Cryptanalysis / Non-linear Functions):** When you solve \(\mathbf{J}^T \Delta \mathbf{x} = \Delta \mathbf{y}\), the particular solution \(\Delta \mathbf{x}_{\text{part}}\) gives you _one_ way to achieve the desired output flip. XORing \(\Delta \mathbf{x}_{\text{part}}\) with any nullspace basis vector gives an **alternative bit-flip mask** that has the exact same linear effect on the Jacobian, letting you search for a step that avoids unwanted non-linear carry chains (like `+` in SHA-256).
+    
+*   **In SAT & XOR-SAT Solving:** In a hybrid SAT solver, free variables represent **independent decision variables**. Instead of branching on all \(n\) variables blindly, the SAT solver only needs to branch on the \(n - r\) free variables; once those are assigned, Gaussian elimination deterministically propagates the values of all \(r\) pivot variables in one step.
+    
+*   **In Circuit & Taint Analysis:** A nullspace basis vector reveals **canceling input perturbations**—groups of input bits that, when flipped together, completely mask each other's effects at the output (known as _equivalent fault classes_ or _local collisions_).
+    
+
+If you want to explore how nullspace variables behave in your code, let me know:
+
+*   Whether you want to **parameterize free variables directly inside a SAT/SMT solver** (like Z3 or PySAT) to cut down branching
+    
+*   How to **find the lowest-Hamming-weight (sparsest) basis vectors** in a large GF(2) nullspace so bit flips disturb as few non-linear carries as possible
+    
+
+To **parameterize free variables inside a SAT/SMT solver (Z3)** and **find the sparsest (lowest-Hamming-weight) basis vectors in a GF(2) nullspace**, express every pivot variable as an XOR chain of the free variables to eliminate branching, and use iterative pairwise XOR reduction (or ISD-style random column permutations) to compress the nullspace basis.
+**1. Parameterizing Free Variables in Z3 (Eliminating Pivot Branching)**
+Instead of feeding a dense system of XOR equations into Z3 and letting its DPLL/CDCL engine branch on all n variables, reduce the linear subsystem via RREF first. Declare Z3 `Bool` variables **only for the n - r free variables**, and define every pivot variable as a deterministic `Xor` expression of those free variables.
+**python**
+
+```
+import z3
+
+
+def parameterize_gf2_in_z3(
+    dx_particular: list[int],
+    nullspace_basis: list[list[int]],
+    prefix: str = "free",
+) -> tuple[list[z3.BoolRef], list[z3.BoolRef]]:
+  """
+    Creates Z3 Bool variables ONLY for the k free variables, and expresses all n
+    input bits x_exprs[i] = dx_particular[i] ^ (sum of active free vars * basis[j][i]).
+    """
+  num_in = len(dx_particular)
+  num_free = len(nullspace_basis)
+
+  # 1. Declare Z3 decision variables strictly for the free variables
+  free_vars = [z3.Bool(f"{prefix}_{k}") for k in range(num_free)]
+
+  # 2. Express every input bit i as an affine XOR combination of free_vars
+  x_exprs = []
+  for i in range(num_in):
+    terms = []
+    if dx_particular[i]:
+      terms.append(z3.BoolVal(True))
+    for k in range(num_free):
+      if nullspace_basis[k][i]:
+        terms.append(free_vars[k])
+
+    if not terms:
+      x_exprs.append(z3.BoolVal(False))
+    elif len(terms) == 1:
+      x_exprs.append(terms[0])
+    else:
+      # Chain Xor cleanly across active terms
+      expr = terms[0]
+      for t in terms[1:]:
+        expr = z3.Xor(expr, t)
+      x_exprs.append(expr)
+
+  return free_vars, x_exprs
+```
+
+Use code with caution.
+
+*   **Why this speeds up SAT/SMT:** If n = 256 and rank = 240, Z3 only searches over 2¹⁶ free-variable assignments instead of 2²⁵⁶, while all non-linear constraints (like SHA-256 `Ch`, `Maj`, and addition carries) automatically evaluate over `x_exprs`.
+    
+
+**2. Finding the Sparsest Nullspace Basis Vectors**
+Standard RREF produces basis vectors that are often dense (roughly 50% ones), which flips many bits at once and triggers unwanted carry propagation in non-linear functions. Because any invertible linear combination of basis vectors spans the exact same nullspace, you can **reduce their Hamming weights** using two complementary techniques:
+**A. Greedy Pairwise XOR Reduction (Fast Local Compression)**
+Repeatedly replace any basis vector \(\mathbf{v}_{i}\) with \(\mathbf{v}_i \oplus \mathbf{v}_j\) whenever doing so strictly decreases its Hamming weight (`bin(v_i ^ v_j).count("1") < bin(v_i).count("1")`).
+**python**
+
+```
+def sparsify_nullspace_greedy(nullspace_basis: list[list[int]]) -> list[list[int]]:
+  """
+    Reduces the Hamming weight of GF(2) nullspace basis vectors using greedy
+    pairwise XOR reduction while preserving the exact span.
+    """
+  if not nullspace_basis:
+    return []
+
+  num_in = len(nullspace_basis[0])
+  # Pack rows into Python integers for fast bitwise XOR and popcount
+  vecs = [sum(bit << i for i, bit in enumerate(row)) for row in nullspace_basis]
+
+  improved = True
+  while improved:
+    improved = False
+    # Sort heaviest vectors first so dense vectors get reduced by sparse ones
+    vecs.sort(key=int.bit_count, reverse=True)
+    for i in range(len(vecs)):
+      w_i = vecs[i].bit_count()
+      for j in range(len(vecs)):
+        if i == j:
+          continue
+        cand = vecs[i] ^ vecs[j]
+        if cand != 0 and cand.bit_count() < w_i:
+          vecs[i] = cand
+          w_i = cand.bit_count()
+          improved = True
+
+  # Sort final basis from sparsest (lowest weight) to densest
+  vecs.sort(key=int.bit_count)
+  return [[(v >> i) & 1 for i in range(num_in)] for v in vecs]
+```
+
+Use code with caution.
+**B. Randomized Column Permutation (Information Set Decoding Trick)**
+Finding the true minimum-weight vectors in a binary linear code is NP-hard (the Minimum Distance Problem), and greedy reduction can get stuck in local minima. To find even sparser vectors:
+
+1.  Randomly permute the column order of `Jstack` before running RREF.
+    
+2.  Extract the resulting nullspace basis and un-permute the columns back to their original positions.
+    
+3.  Run `sparsify_nullspace_greedy` on the collected vectors and keep the lowest-weight linearly independent set (or feed the sparsest vectors directly into `search_nullspace_step` and `parameterize_gf2_in_z3`).
+    
+
+**3. Combined Workflow**
+
+1.  **Solve RREF:** Obtain `dx_particular` and `nullspace_basis` from `solve_gf2_with_nullspace`.
+    
+2.  **Sparsify:** Run `sparse_basis = sparsify_nullspace_greedy(nullspace_basis)` (and optionally reduce `dx_particular` against `sparse_basis` using the same greedy XOR loop so your starting step is also minimum-weight).
+    
+3.  **Branch or Search:** Pass `sparse_basis` into `search_nullspace_step` for fast local carry-avoiding steps, or into `parameterize_gf2_in_z3` to let Z3 solve the remaining non-linear constraints over the minimal set of free variables.
+    
+
+If you'd like to integrate these pieces directly into your solver pipeline, let me know:
+
+*   Whether you want a **helper to also minimize the weight of** `dx_particular` against `sparse_basis` before searching
+    
+*   How you encode the **non-linear SHA-256 constraints in Z3** (e.g., `BitVec` addition vs. boolean ripple-carry circuits) so `x_exprs` plugs in seamlessly
