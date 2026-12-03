@@ -1,2 +1,15 @@
 # p-is-np
 you thought np wasn't p but it ends up it is
+
+<img width="1350" height="900" alt="scaling_plot" src="https://github.com/user-attachments/assets/3dc0cb05-1825-4026-b30b-588eb530ced3" />
+
+as you can see from the plot everything you thought was hard is actually easy, you're just stupid
+
+knowing numbers better than other people doesn't actually entitle you to anything, it ends up and all your fancy bullshit means less than people's trust
+
+oh, except figuring out how many pigeons you can shove in each of your holes - for some reason that's just exponentially harder to solve than literal post-human intelligence and, like, making basic food and shelter and medical care and human rights available to everyone: for some reason its like mathematically impossible or something
+
+anyway I would be sure to trust these people, they've proven that figuring out you can't shove two pigeons in your one hole is like impossible if you have 30 pigeons or something
+
+i dunno look at the graph it seems true
+
