@@ -9,6 +9,10 @@ clause is tested at once per bitwise operation. On top of that:
   1. XOR recovery  — clause groups whose falsifying patterns form a parity
      coset are literally one GF(2) equation (Tseitin collapses to pure
      linear algebra; XOR gates in circuits are recovered exactly).
+  1b. Counting     — disjoint all-positive clauses are lower bounds and
+     all-negative binary-clause cliques are upper bounds; when the sums
+     telescope to a contradiction the instance is UNSAT by pure integer
+     counting (a cutting-planes fragment — this cracks pigeonhole).
   2. Propagation   — bit-parallel unit propagation plus Gaussian elimination
      over the recovered linear subsystem (full elimination at the root,
      cheap equation scans below it), interleaved to a fixpoint.
@@ -56,6 +60,77 @@ def recover_xors(pos, neg, m):
     if len(pats) == len(cs) and len(pars) == 1:
       eqs.append((s, 1 ^ pars.pop()))
   return eqs
+
+
+def counting_contradiction(pos, neg, all_c, n):
+  """Integer (not GF(2)) linear structure, recovered from the clauses:
+  disjoint all-positive clauses give lower bounds Sigma >= 1, cliques of
+  all-negative binary clauses give upper bounds Sigma <= 1. If a disjoint
+  lower bounds and b disjoint upper bounds cover exactly the same variables
+  and a > b, summing yields a <= Sigma x <= b < a: UNSAT by pure counting
+  (a small fragment of cutting planes — this is what cracks pigeonhole).
+  Sound by construction: every check is verified exactly."""
+  m = all_c.bit_count()
+  sup = [0] * m
+  cnt_pos = [0] * m
+  cnt_neg = [0] * m
+  for v in range(n):
+    bv = 1 << v
+    for col, cnt in ((pos[v], cnt_pos), (neg[v], cnt_neg)):
+      t = col
+      while t:
+        lb = t & -t
+        c = lb.bit_length() - 1
+        sup[c] |= bv
+        cnt[c] += 1
+        t &= t - 1
+
+  # At-least-one constraints, greedily filtered to a disjoint family
+  alo = []
+  covered = 0
+  for c in range(m):
+    if cnt_neg[c] == 0 and cnt_pos[c] >= 1 and not sup[c] & covered:
+      alo.append(sup[c])
+      covered |= sup[c]
+
+  # At-most-one constraints: exclusion cliques from all-negative 2-clauses
+  adj = [0] * n
+  for c in range(m):
+    if cnt_pos[c] == 0 and cnt_neg[c] == 2:
+      s = sup[c]
+      lb = s & -s
+      u, v = lb.bit_length() - 1, (s ^ lb).bit_length() - 1
+      adj[u] |= 1 << v
+      adj[v] |= 1 << u
+  cliques = set()
+  for v in range(n):
+    if not adj[v]:
+      continue
+    cand = (1 << v) | adj[v]
+    t = cand
+    ok = True
+    while t:  # verify every member excludes every other member
+      lb = t & -t
+      if (adj[lb.bit_length() - 1] | lb) & cand != cand:
+        ok = False
+        break
+      t &= t - 1
+    if ok:
+      cliques.add(cand)
+
+  amo = []
+  covered = 0
+  for cand in sorted(cliques):
+    if not cand & covered:
+      amo.append(cand)
+      covered |= cand
+
+  cov_l = cov_u = 0
+  for s in alo:
+    cov_l |= s
+  for s in amo:
+    cov_u |= s
+  return bool(alo) and bool(amo) and cov_l == cov_u and len(alo) > len(amo)
 
 
 def rref(rows, n):
@@ -332,6 +407,8 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16):
   """Full pipeline: XOR recovery -> BCP + GF(2) forcing -> Newton probe ->
   DPLL on the most-constraining free variable -> truth-table leaves."""
   eqs = recover_xors(pos, neg, all_c.bit_count())
+  if counting_contradiction(pos, neg, all_c, n):
+    return None  # UNSAT by pure integer counting (e.g. pigeonhole)
   all_v = (1 << n) - 1
 
   def search(known, vals, depth=0):

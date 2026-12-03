@@ -9,7 +9,7 @@ FAMILY_STYLE = {
     "tseitin": dict(label="Tseitin (UNSAT, linear-decidable)", color="#0a8a5f", marker="o"),
     "phase": dict(label="Phase-transition 3-SAT (SAT, planted)", color="#2166ac", marker="s"),
     "factor": dict(label="Factoring circuit (SAT)", color="#b26a00", marker="^"),
-    "php": dict(label="Pigeonhole (UNSAT, no linear structure)", color="#b2182b", marker="D"),
+    "php": dict(label="Pigeonhole (UNSAT, cardinality-decidable)", color="#7b3294", marker="D"),
 }
 
 
@@ -40,8 +40,9 @@ def main():
   ax.set_xlabel("number of variables")
   ax.set_ylabel("solve time (seconds, log scale, median over seeds)")
   ax.set_title("jacsat scaling by instance family\n"
-               "polynomial where GF(2) linear structure is recoverable,"
-               " exponential where it is not")
+               "polynomial where linear structure is recoverable"
+               " (GF(2) parity or integer counting),\nexponential where"
+               " neither exists")
   ax.grid(True, which="both", alpha=0.25)
   ax.legend(loc="lower right", framealpha=0.9)
 
