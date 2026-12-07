@@ -167,6 +167,63 @@ def counting_contradiction(pos, neg, all_c, n):
   return bool(alo) and bool(amo) and cov_l == cov_u and len(alo) > len(amo)
 
 
+try:  # optional: bit-packed numpy acceleration (numpy-pack branch)
+  import numpy as _np
+except ImportError:
+  _np = None
+
+_NP_MIN_ROWS = 256  # below this the packing conversion is not worth it
+
+
+def _rref_np(rows, n):
+  """rref body on bit-packed uint64 blocks (rows x ceil((n+1)/64)).
+  Identical pivot order, identical row XORs, identical output as the
+  pure-bigint loop; the per-pivot scans and eliminations run as
+  vectorized column ops. `live` is kept as a SUPERSET (updated with the
+  pivot row's bits, cleared on demand): a dead candidate bit fails its
+  column test and is cleared, and each of the <=n bits dies at most
+  once, so staleness costs O(n) column tests overall."""
+  R = len(rows)
+  W = (n + 1 + 63) // 64
+  A = _np.empty((R, W), dtype=_np.uint64)
+  for r, row in enumerate(rows):
+    A[r] = _np.frombuffer(row.to_bytes(W * 8, "little"), dtype=_np.uint64)
+  varmask = (1 << n) - 1
+  live = 0
+  for row in rows:
+    live |= row
+  live &= varmask
+  one = _np.uint64(1)
+  pivots = {}
+  pr = 0
+  while live and pr < R:
+    b = live & -live
+    v = b.bit_length() - 1
+    wc, off = v >> 6, v & 63
+    nz = _np.nonzero((A[pr:, wc] >> off) & one)[0]
+    if nz.size == 0:
+      live &= ~b  # dead superset bit; each bit dies at most once
+      continue
+    sel = pr + int(nz[0])
+    if sel != pr:
+      A[[pr, sel]] = A[[sel, pr]]
+    prow = A[pr]
+    holders = nz[1:] + pr  # absolute row indices below the pivot
+    if holders.size:
+      A[holders] ^= prow
+    if pr:
+      na = _np.nonzero((A[:pr, wc] >> off) & one)[0]
+      if na.size:
+        A[na] ^= prow
+    pivots[v] = pr
+    pr += 1
+    live |= int.from_bytes(prow.tobytes(), "little") & varmask
+    live &= ~b
+  for r in range(R):
+    rows[r] = int.from_bytes(A[r].tobytes(), "little")
+  return pivots
+
+
 def rref(rows, n):
   """In-place Gauss-Jordan over GF(2); a row holds variable bits plus the
   rhs at bit n. Pivots are taken in increasing variable order, so the
@@ -176,6 +233,8 @@ def rref(rows, n):
   accumulate the next liveness mask from the rows that stay (holders are
   OR-ed in after their XOR, so `live` is exact and costs no extra pass).
   Returns {pivot_var: row_index}."""
+  if _np is not None and len(rows) >= _NP_MIN_ROWS:
+    return _rref_np(rows, n)  # bit-packed vectorized path (same math)
   pivots = {}
   pr = 0
   R = len(rows)
