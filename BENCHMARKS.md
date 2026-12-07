@@ -237,6 +237,10 @@ jacsat:
 | 12 | 210.4 s, -- | TIMEOUT(900s) | 79.6 s, YES |
 | 16 | -- | -- | 1953 s, YES (19,985 nodes — see below) |
 
+numpy-pack branch (same tree, vectorized rref): b8 ~4 s, b12 58.3 s,
+b16 1474 s at 74 ms/node (nodes 19,985 exact; measured under CPU
+contention, so the true wall is somewhat lower).
+
 CaDiCaL (reference):
 
 | b | f=0.0 | f=0.5 | f=1.0 |
@@ -266,6 +270,29 @@ CaDiCaL ~b=20-24. CaDiCaL's per-cell times are chaotic (8.9 / 868 /
 cells as indicative, not monotone. The b=256 endpoint is ~2.7M vars /
 ~9.9M clauses — buildable, exponentially out of reach for every solver
 on a full-mixing bug.
+
+**The tree law** (`synthetictest/plant_probe.py`, planting true bit
+values as unit clauses): on this family jacsat's tree is a
+fixed-fraction sweep of the FREE KEY ENTROPY, independent of instance
+width — nodes ~= 0.305 x 2^(free d-bits): b12 = 1249 (0.305x2^12
+exactly), b16 = 19,985 (0.305x2^16 = 19,988), b12 d-high4 planted = 82
+(0.305x2^8 = 78), b16 d-high5 planted = 632 (0.305x2^11 = 625). The
+carry-chain width only sets per-node cost, not tree size. Position
+asymmetry: known HIGH key bits remove a full factor of 2 each; known
+LOW bits only ~1.7x each (b12 d-low4 = 240, i.e. 0.94x2^8 nearly
+exhaustive) — the difficulty lives in the mod-n wrap coupling of the
+high coefficients (only 1-5 of 12 coefficients s*2^j mod n are clean
+shifts before wrapping; the "triangular" region is tiny). b8's 155
+nodes VIOLATE the law upward (0.305x2^8 = 78): the width-8 xorshift is
+nearly degenerate (shift-7 on 8 bits), so the small rung mixes worse —
+the anomaly in the ladder is b8, not b16. Nonce bits at f=1.0 are pure
+linear ballast: planting 4 bits of each nonce (16 GF(2) equations on
+12 d-bits) collapses the tree to 1 node — the basis pins d and the
+fixpoint does the rest. CRT/Pohlig-Hellman surface: none — the toy
+group orders are prime by construction (139, 3853, 21319 verified), so
+the synthetic lab honestly models secp256k1's prime-order group.
+Demo-grade consequence: partial key exposure amplifies exactly 2x per
+known HIGH bit at both rungs measured.
 
 Findings:
 - The blowup is NODES, not per-node cost. 155 -> ~1250 nodes from b=8
