@@ -860,7 +860,8 @@ ANF_LIFT_MAXCOLS = 8192  # hard monomial cap per call: bail ("TOOBIG"), never gr
 _anf_lift = None        # lazily imported module handle (see solve())
 
 
-def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None):
+def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
+          use_xor=True):
   """Full pipeline: XOR recovery -> one-shot Gauss-Jordan consolidation
   of the linear system -> BCP + lazy basis-row scan on every stall ->
   Newton probe -> DPLL search -> truth-table leaves.
@@ -888,7 +889,11 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None):
                  lift_calls=0, lift_forced=0, lift_unsat=0,
                  memo_learned=0, memo_hits=0, memo_forced=0)
   pos, neg = pos[:], neg[:]  # learning appends bit columns; never mutate inputs
-  lin = xor_basis(recover_xors(pos, neg, all_c.bit_count()), n)
+  lin = (xor_basis(recover_xors(pos, neg, all_c.bit_count()), n)
+         if use_xor else ([], 0, [0] * n, 1))
+  # use_xor=0: fat arithmetic circuits (e.g. a full EC scalar-mul CNF)
+  # where the recoverable XOR basis scales O(rows x n) beyond feasibility;
+  # BCP/counting/Newton/search are unaffected. Default path unchanged.
   if lin is None:
     return None  # 0 = 1 under GF(2): UNSAT by pure linear algebra
   if counting_contradiction(pos, neg, all_c, n):

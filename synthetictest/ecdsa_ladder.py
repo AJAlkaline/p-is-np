@@ -299,10 +299,14 @@ class CNF:
     return out  # top carry dropped: W is sized to hold the max sum
 
 
-def build(b, f, inst):
+def build(b, f, inst, cnf=None, dv=None):
+  """Encode the signature equations. With cnf/dv given, reuses those d-bit
+  vars and appends to the existing circuit (union instances); default path
+  is byte-identical to the original."""
   p, G, n, d, sigs, hs, ks = inst
-  cnf = CNF()
-  dv = [cnf.var() for _ in range(b)]                    # d bits (vars 0..b-1)
+  if cnf is None:
+    cnf = CNF()
+    dv = [cnf.var() for _ in range(b)]                    # d bits (vars 0..b-1)
   kv = [[cnf.var() for _ in range(b)] for _ in range(M_SIGS)]
   tb = (2 * b + 2).bit_length()                         # slack bit count
   tv = [[cnf.var() for _ in range(tb)] for _ in range(M_SIGS)]
@@ -345,6 +349,7 @@ def build(b, f, inst):
     cnf.cls.append([(prev, False), (dv[j], True)])
     cnf.cls.append([(prev, True), (dv[j], False)])
     cnf.lin_rows.append(((1 << prev) | (1 << dv[j]), 0))
+  cnf.kv, cnf.tv = kv, tv  # exposed for union harnesses / plant checks
   return cnf, dv
 
 

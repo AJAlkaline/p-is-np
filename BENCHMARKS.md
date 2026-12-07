@@ -88,6 +88,16 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   closure's constants, so the additions carry almost no new forcing;
   the basis-invisible equivalences (75-83%) were dynamically
   irrelevant to the tree.
+- `synthetictest/pubkey_union.py` — the full-verifier circuit experiment
+  (Q=dG in Jacobian coordinates + the signature equations over shared
+  d-bits). VERDICT: KILLED by the representation wall before any solve
+  cell ran — b=7 pubkey circuit alone is 251k vars / 793k clauses and
+  the column-bigint encoding would need 24.91 GB for pos+neg (measured
+  from the clause list, not estimated). Field ops validated
+  exhaustively (p=13); circuit builder kept as an artifact; selftest
+  mode runs. The union question needs >= 7 bits of tree dynamic range
+  and 7 bits already exceeds the column core — answering it requires a
+  sparse-clause backend, which is a different solver architecture.
 - `synthetictest/coremap.py` — passive search localization
   (BRANCH_HOOK/DECIDE_HOOK probes; inertness asserted against the
   155/1249 baselines). FINDINGS: the tree branches almost exclusively
@@ -392,7 +402,11 @@ rand3 no-op control matches exactly (7247 = 7247).
   it); occ-precomputed planes_apply with lit==0 skip; fused-pass rref
   (1.7x, identical output basis); bit-packed numpy rref (_rref_np,
   26x on the elimination, row/pivot-identical to the pure fallback —
-  merged to main 2026-12-07, dispatch-guarded at >=256 rows).
+  merged to main 2026-12-07, dispatch-guarded at >=256 rows);
+  solve(use_xor=0) escape hatch for fat circuits where the recoverable
+  XOR basis is O(rows x n) beyond feasibility (added for
+  pubkey_union.py; default path unchanged, parity 7247/155/1249
+  re-verified after the edit).
 - KILLED: clause learning (net loss + wrong verdicts); backjumping
   (same); PURE_JW branching (lost everywhere, 46x on rand150);
   union XOR rows (slower, no benefit); equivalence folding (profiled:
@@ -434,5 +448,17 @@ rand3 no-op control matches exactly (7247 = 7247).
   per unit clause vs ~2.5 shifts on the hot known int; reverted);
   deep full linear step (ab_lindepth.py: LIN_DEPTH 1..6 all give
   EXACTLY 155 nodes at b8, 1249 at D in {1,2,3} at b12 — forcing is
-  already complete at every depth; pure overhead; ships LIN_DEPTH=1).
+  already complete at every depth; pure overhead; ships LIN_DEPTH=1);
+  Block Wiedemann / Block Lanczos Krylov linear algebra (Gemini
+  proposal, rejected on measurement without implementation: jacsat's
+  RREF is a ONE-TIME setup consolidation — 0.37 s at b8 post-numpy —
+  not the per-node wall; the consolidated basis is DENSE by design, and
+  Krylov methods win only on sparse static cores; they also cannot
+  serve the per-node incremental forcing role — batch-only, no
+  incremental updates, no conflict cores. Revisit trigger: a sparse
+  static XOR core with n > 50k AND evidence the GF(2) forcing there is
+  not already complete — LIN_DEPTH measurements say it is);
+  fat-circuit union cells (pubkey_union.py: column-bigint memory is
+  O(n x m/64) — 24.91 GB at b=7/793k clauses, pack() swaps; lean
+  encodings only).
 
