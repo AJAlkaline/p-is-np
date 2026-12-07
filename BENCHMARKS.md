@@ -53,6 +53,10 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   tautologies (pos[v] & neg[v]) and exact duplicates. VERDICT: both
   ZERO on ecdsa b8/b12 and rand3 n100 — the encoders emit tight
   clause sets; m-width is irreducible by dedup.
+- `synthetictest/ab_lindepth.py` — LIN_DEPTH sweep: full GF(2) linear
+  step at depth < D vs root-only. VERDICT: KILLED — node-identical
+  (155) at every D at b8; the fixpoint's forcing is already complete
+  at every depth; ships LIN_DEPTH=1.
 - `ab_purejw.py` — branch-heuristic A/B. VERDICT: lost everywhere,
   46x on rand150; heuristic removed.
 - `ab_extvar.py` — BVA extension-variable driver A/B. VERDICT:
@@ -200,6 +204,28 @@ identity — deferred by design), BCP unit walk ~16%, planes_apply ~24%.
 (The timer-instrumented copy used for the interior split was deleted
 after use — a stale solver copy is a divergence hazard; recreate by
 copying jacsat.py and wrapping sections in perf_counter accumulators.)
+
+**numpy-pack branch (2026-12-07)** — the user authorized branches, so
+the bit-packed numpy experiment lives off main:
+`_rref_np` keeps the fused rref's exact pivot order and row XORs but
+packs rows into (R x W) uint64 blocks; pivot scans and eliminations
+become vectorized column ops (live is a superset mask; each dead bit
+fails its column test once). Verified rows+pivots identical to the
+pure path on 30 random systems; node parity 7247/155/1249 exact.
+Measured: rref 9.8 s -> 0.37 s at b8 (26x); b8 wall 8.6 -> ~4 s;
+b12 wall 79.6 -> 58.3 s (46.7 ms/node). numpy planes_apply (batched
+carry-save reduction of lit masks) was costed and deferred: ~60-100
+numpy calls per batch amortize poorly at W=598 words, est. 1.3-1.5x
+on 27% of the wall — not worth the complexity yet.
+
+LIN_DEPTH experiment (`synthetictest/ab_lindepth.py`): with rref
+cheap, run the FULL linear step (substitute + re-eliminate) at every
+node of depth < D instead of root-only. VERDICT: KILLED — nodes are
+EXACTLY 155 at every D in {1,2,3,4,6} at b8: the fixpoint's forcing
+is already complete at every depth on this family (fifth independent
+measurement of that fact); pure per-node overhead (23.9 -> 45.3
+ms/node at D=6). Confirmed node-identical at b12 too (1249 at D in
+{1,2,3}). Ships LIN_DEPTH=1.
 
 **ECDSA ladder** (d_match = exact planted key recovered):
 
@@ -374,5 +400,8 @@ rand3 no-op control matches exactly (7247 = 7247).
   rand3 — the encoders emit tight clause sets; m-width irreducible);
   support-mask unit walk (sup[c] per-clause var masks: interleaved
   A/B at b8 min 9.85s vs 9.75s — WASH: one AND on a cold ~800B mask
-  per unit clause vs ~2.5 shifts on the hot known int; reverted).
+  per unit clause vs ~2.5 shifts on the hot known int; reverted);
+  deep full linear step (ab_lindepth.py: LIN_DEPTH 1..6 all give
+  EXACTLY 155 nodes at b8, 1249 at D in {1,2,3} at b12 — forcing is
+  already complete at every depth; pure overhead; ships LIN_DEPTH=1).
 

@@ -792,6 +792,12 @@ BRANCH_HOOK = None
 # Pure instrumentation (cf. stats); None ships inert.
 DECIDE_HOOK = None
 PHASE_SAVE = True  # False: decisions always try True first (pre-v3 polarity)
+# LIN_DEPTH: run the FULL GF(2) linear step (substitute known into the
+# basis and re-eliminate — finds cross-row forced units the lazy per-row
+# scan cannot see) at depth < LIN_DEPTH, instead of at the root only.
+# 1 = root only (shipped behavior). >1 is an experiment made affordable
+# by the numpy rref; strictly more forcing per node, strictly more cost.
+LIN_DEPTH = 1
 # PURE_JW branch heuristic: measured and REMOVED — lost on every family
 # (46x on rand150 UNSAT), volume scoring with phase saving stays.
 # Clause learning: shelved. Measured a net loss on every family (storms on
@@ -1000,7 +1006,7 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None):
       confl[0] = -2  # sentinel: no conflict seen yet
       out = _propagate(
           pos, neg, ac[0], n, lin, occ, known, vals, st,
-          rows if USE_ROWS else None, depth == 0, wide_m[0], ctx,
+          rows if USE_ROWS else None, depth < LIN_DEPTH, wide_m[0], ctx,
       )
       if out is None:
         if depth == 0:
