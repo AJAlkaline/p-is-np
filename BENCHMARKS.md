@@ -1,10 +1,13 @@
 # BENCHMARKS.md — the jacsat benchmark & synthetic-lab suite
 
-The solver is `jacsat.py` (pure Python 3, stdlib only). Everything else
-here is measurement: every design decision in the shipped solver was
-kept or killed by an A/B cell in this suite, and every script records
-its own verdict in its header. When two sources disagree, **the script
-headers win over this file, and a fresh measurement wins over both**.
+The solver is `jacsat.py` (pure Python 3, stdlib only; if numpy is
+installed the rref elimination switches to a bit-packed vectorized
+path — verified row/pivot-identical to the pure fallback, which ships
+intact for the zero-dependency case). Everything else here is
+measurement: every design decision in the shipped solver was kept or
+killed by an A/B cell in this suite, and every script records its own
+verdict in its header. When two sources disagree, **the script headers
+win over this file, and a fresh measurement wins over both**.
 
 Quick start:
 
@@ -145,8 +148,9 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   the external-comparison block in Measured results (jacsat wins every
   decidable cell by 3-5 orders of magnitude; their engine UNDECIDED on
   php_5).
-- `pvsnp-github/` — vendored clone of github.com/zizorobotics/pvsnp
-  (Apache 2.0, Ziad Ramadan) for the cross-bench. Reference only.
+- `pvsnp-github/` — local clone of github.com/zizorobotics/pvsnp
+  (Apache 2.0, Ziad Ramadan) for the cross-bench. Reference only;
+  gitignored, not part of this repo's tracked tree.
 - `gemini-test/` — collaboration scratch from the Gemini side.
 
 ## Measured results (shipped solver, this machine, single seed)
@@ -198,25 +202,26 @@ everything else <4%. Fixes shipped:
 
 Result: b8 12.4 -> 8.6 s wall (55.1 ms/node), b12 103.7 -> 79.6 s
 (63.8 ms/node), rand3 n100 1.45x, demo 23.9 -> 17.2 s. Remaining b12
-wall: one-time rref ~30% (pure-Python elimination is near its floor;
-a bit-packed numpy rref would be 50-100x but breaks the pure-bigint
-identity — deferred by design), BCP unit walk ~16%, planes_apply ~24%.
+wall (pure-Python fallback): one-time rref ~30% (pure-Python
+elimination is near its floor; the bit-packed numpy rref below is the
+answer, merged 2026-12-07), BCP unit walk ~16%, planes_apply ~24%.
 (The timer-instrumented copy used for the interior split was deleted
 after use — a stale solver copy is a divergence hazard; recreate by
 copying jacsat.py and wrapping sections in perf_counter accumulators.)
 
-**numpy-pack branch (2026-12-07)** — the user authorized branches, so
-the bit-packed numpy experiment lives off main:
-`_rref_np` keeps the fused rref's exact pivot order and row XORs but
-packs rows into (R x W) uint64 blocks; pivot scans and eliminations
-become vectorized column ops (live is a superset mask; each dead bit
-fails its column test once). Verified rows+pivots identical to the
-pure path on 30 random systems; node parity 7247/155/1249 exact.
-Measured: rref 9.8 s -> 0.37 s at b8 (26x); b8 wall 8.6 -> ~4 s;
-b12 wall 79.6 -> 58.3 s (46.7 ms/node). numpy planes_apply (batched
-carry-save reduction of lit masks) was costed and deferred: ~60-100
-numpy calls per batch amortize poorly at W=598 words, est. 1.3-1.5x
-on 27% of the wall — not worth the complexity yet.
+**numpy rref (2026-12-07, merged to main)** — `_rref_np` keeps the
+fused rref's exact pivot order and row XORs but packs rows into
+(R x W) uint64 blocks; pivot scans and eliminations become vectorized
+column ops (live is a superset mask; each dead bit fails its column
+test once). Dispatched when numpy is importable and the system is
+wide enough (`_NP_MIN_ROWS = 256`); the pure path ships intact as the
+fallback. Verified rows+pivots identical to the pure path on 30 random
+systems; node parity 7247/155/1249 exact. Measured: rref 9.8 s ->
+0.37 s at b8 (26x); b8 wall 8.6 -> ~4 s; b12 wall 79.6 -> 58.3 s
+(46.7 ms/node). numpy planes_apply (batched carry-save reduction of
+lit masks) was costed and deferred: ~60-100 numpy calls per batch
+amortize poorly at W=598 words, est. 1.3-1.5x on 27% of the wall —
+not worth the complexity yet.
 
 LIN_DEPTH experiment (`synthetictest/ab_lindepth.py`): with rref
 cheap, run the FULL linear step (substitute + re-eliminate) at every
@@ -229,17 +234,14 @@ ms/node at D=6). Confirmed node-identical at b12 too (1249 at D in
 
 **ECDSA ladder** (d_match = exact planted key recovered):
 
-jacsat:
+jacsat (two columns: pure-Python fallback / with numpy rref — same
+tree in both, node counts identical):
 
 | b | f=0.0 | f=0.5 | f=1.0 |
 |---|---|---|---|
-| 8 | 11.3 s, -- | 26.8 s, YES | 8.6 s, YES |
-| 12 | 210.4 s, -- | TIMEOUT(900s) | 79.6 s, YES |
-| 16 | -- | -- | 1953 s, YES (19,985 nodes — see below) |
-
-numpy-pack branch (same tree, vectorized rref): b8 ~4 s, b12 58.3 s,
-b16 1474 s at 74 ms/node (nodes 19,985 exact; measured under CPU
-contention, so the true wall is somewhat lower).
+| 8 | 11.3 s, -- | 26.8 s, YES | 8.6 s / ~4 s, YES |
+| 12 | 210.4 s, -- | TIMEOUT(900s) | 79.6 s / 58.3 s, YES |
+| 16 | -- | -- | 1953 s / 1474 s, YES (19,985 nodes — see below; the numpy cell was measured under CPU contention, true wall somewhat lower) |
 
 CaDiCaL (reference):
 
@@ -388,7 +390,9 @@ rand3 no-op control matches exactly (7247 = 7247).
   scored vars/node); incremental lazy basis scan via the transposed
   col index (st[6]; partial win — consolidated-basis density blunts
   it); occ-precomputed planes_apply with lit==0 skip; fused-pass rref
-  (1.7x, identical output basis).
+  (1.7x, identical output basis); bit-packed numpy rref (_rref_np,
+  26x on the elimination, row/pivot-identical to the pure fallback —
+  merged to main 2026-12-07, dispatch-guarded at >=256 rows).
 - KILLED: clause learning (net loss + wrong verdicts); backjumping
   (same); PURE_JW branching (lost everywhere, 46x on rand150);
   union XOR rows (slower, no benefit); equivalence folding (profiled:

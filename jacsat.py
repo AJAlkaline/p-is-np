@@ -1,4 +1,6 @@
-"""jacsat — a GF(2) Jacobian SAT solver in pure Python (no dependencies).
+"""jacsat — a GF(2) Jacobian SAT solver in pure Python (no dependencies;
+if numpy is installed, wide GF(2) eliminations dispatch to a bit-packed
+vectorized path that is row-for-row identical to the pure fallback).
 
     python jacsat.py instance.cnf      # or run with no args for a demo
 
@@ -167,7 +169,7 @@ def counting_contradiction(pos, neg, all_c, n):
   return bool(alo) and bool(amo) and cov_l == cov_u and len(alo) > len(amo)
 
 
-try:  # optional: bit-packed numpy acceleration (numpy-pack branch)
+try:  # optional: bit-packed numpy acceleration (pure fallback below)
   import numpy as _np
 except ImportError:
   _np = None
