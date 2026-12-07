@@ -126,6 +126,13 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   restriction (d/k/t primaries) via BRANCH_HOOK. VERDICT: KILLED —
   the volume heuristic's interleaving is already optimal on this
   family (see the verdict registry for the full matrix).
+- `synthetictest/carryfirst.py` — positional branch-restriction probe
+  (carry wires / wrap-quotient bits / d-high / d-low first, via
+  BRANCH_HOOK; per-cell subprocess budgets; masks built from
+  cnf.tv quads and the dv layout). VERDICT: KILLED — see "Value !=
+  guessability": carry/wrap-first explode, d-high-first is 2.2x worse
+  at b8 growing to 5.5x at b12, d-low-first degrades 1.1x -> 2.2x.
+  Native volume ordering is unbeatable on this family.
 - `synthetictest/b16_probe.py` — the b=16 cell standalone (past the
   900 s sweep wall) with DECIDE_HOOK heartbeat. RESULT: 19,985 nodes,
   1953 s, key recovered; growth base grows 1.68 -> 2.0/bit.
@@ -317,6 +324,34 @@ the synthetic lab honestly models secp256k1's prime-order group.
 Demo-grade consequence: partial key exposure amplifies exactly 2x per
 known HIGH bit at both rungs measured.
 
+**Value != guessability (carryfirst.py, 2026-12-07).** The plant data
+and the branch-order probe are two halves of one law. Information
+value: a known-TRUE high key bit halves the tree (2x/bit; low bits
+1.7x). Search order (nodes vs native volume ordering; all cells
+d_match=True):
+
+| branch-first class | b8 | b12 |
+|---|---|---|
+| ctrl (native volume) | 155 | 1249 |
+| d high bits | 334 (2.2x) | 6897 (5.5x) |
+| d low bits | 166 (1.1x) | 2708 (2.2x) |
+| carry wires | TIMEOUT(150s) | not run |
+| wrap-quotient bits | TIMEOUT(150s) | not run |
+
+Branching on high key bits FIRST is 2.2x worse at b8 and 5.5x worse at
+b12 — the penalty GROWS with width; branching on the wrap-quotient or
+carry wires first explodes the tree outright (a wrong quotient guess
+stays unrefuted deep in the subtree); even low-first degrades from
+noise at b8 (1.1x) to 2.2x at b12. Mechanism: propagation flows
+LSB->MSB through the carry chains, so wrong LOW guesses are refuted
+quickly and wrong HIGH guesses survive — the bits that would constrain
+the most are exactly the bits that must not be guessed. Consequences:
+(1) no positional branch restriction beats the volume heuristic, and
+the margin WIDENS with width — the tree IS a d-entropy sweep,
+order-insensitive in its exponential part; (2) external true-bit
+information is worth exactly its position premium, and only external
+information can collect it.
+
 Findings:
 - The blowup is NODES, not per-node cost. 155 -> ~1250 nodes from b=8
   to b=12 (~8x over 4 bits, ~1.7x per added bit; single interval, so
@@ -441,7 +476,12 @@ rand3 no-op control matches exactly (7247 = 7247).
   branch-candidate class restriction (synthetictest/classhook_sweep.py:
   d-only = 152/2716 nodes at b8/b12 — wash then 2.2x worse; k-only =
   >20x explosion at b8; dk-only = node-identical at b12, i.e. the
-  volume heuristic never leaves d+k anyway). CONCLUSION: on this
+  volume heuristic never leaves d+k anyway); positional branch
+  restriction (carryfirst.py: carry-wire / wrap-quotient-first explode
+  past the cell budget at b8; d-high-first is 2.2x worse at b8,
+  growing to 5.5x at b12; d-low-first degrades 1.1x -> 2.2x — no
+  positional ordering beats native volume, and the margin WIDENS with
+  width; see "Value != guessability"). CONCLUSION: on this
   family the branch heuristic is not the bottleneck — the tree IS
   focused guessing on the primary unknowns, and the k-bit churn is
   intrinsic to the instance, not heuristic waste; nogood caching
