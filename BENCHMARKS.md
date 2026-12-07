@@ -12,7 +12,7 @@ win over this file, and a fresh measurement wins over both**.
 Quick start:
 
 ```
-python demo.py                      # the one-minute tour (5 stations)
+python demo.py                      # the one-minute tour (6 stations)
 python jacsat.py                    # zero-search Tseitin demo
 python jacsat.py some_instance.cnf  # solve a DIMACS file
 python bench_one.py mini 1          # single benchmark cell (see its -h)
@@ -28,6 +28,11 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   saving, truth-table leaves. Read its module docstring first.
   `solve()` takes an optional `stats` dict: nodes, max_depth,
   newton_calls, leaf_calls (used by `synthetictest/blowup.py`).
+  Column storage is hybrid: `pack_cols` packs dense bigint columns
+  under a byte budget and a CSR-backed lazy store above it
+  (`_ColStore`/`LazyCols` — occurrence rows served from CSR, hot
+  fixpoint masks materialized on demand; node-exact vs dense, see
+  `synthetictest/hybrid_ab.py`).
   `BRANCH_HOOK` (default None) lets an external voter restrict the
   branch candidate set — guidance only, never affects the verdict;
   the one voter built on it so far was killed by measurement
@@ -101,14 +106,22 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   dominates, so single-cell wins mean nothing on this family.
 - `synthetictest/pubkey_union.py` — the full-verifier circuit experiment
   (Q=dG in Jacobian coordinates + the signature equations over shared
-  d-bits). VERDICT: KILLED by the representation wall before any solve
-  cell ran — b=7 pubkey circuit alone is 251k vars / 793k clauses and
-  the column-bigint encoding would need 24.91 GB for pos+neg (measured
-  from the clause list, not estimated). Field ops validated
-  exhaustively (p=13); circuit builder kept as an artifact; selftest
-  mode runs. The union question needs >= 7 bits of tree dynamic range
-  and 7 bits already exceeds the column core — answering it requires a
-  sparse-clause backend, which is a different solver architecture.
+  d-bits). Original dense-column VERDICT: KILLED by the representation
+  wall before any solve cell ran (b=7 pubkey circuit alone is 251k vars
+  / 793k clauses; column-bigint pos+neg would need 24.91 GB, measured
+  from the clause list). SUPERSEDED at pack level by the hybrid store
+  (hybrid_ab.py): the b8 union (366,912 vars / 1,158,705 clauses) packs
+  in 9.8 s at 132 MB peak vs a 106.29 GB dense estimate (806x), and the
+  union encoding is validated end-to-end — differential plant-verify
+  assigns all 366,912 vars with 0 unsatisfied clauses under the true
+  key. Field ops validated exhaustively (p=13); circuit builder kept as
+  an artifact; selftest mode runs. The union SOLVE cell is reopened.
+- `synthetictest/hybrid_ab.py` — lazy-column store A/B + the union
+  wall cell. Node-exact equivalence with the dense path (155/155 at
+  b8, 1249/1249 at b12) at ~1.7x wall on the lazy side; the b8 union
+  pack numbers above; the plant-verify just quoted is its standalone
+  counter-BCP checker (clause-boundary aware, seeded with initially
+  unit clauses — validated on the sig-only b8 plant: 6572/6572).
 - `synthetictest/coremap.py` — passive search localization
   (BRANCH_HOOK/DECIDE_HOOK probes; inertness asserted against the
   155/1249 baselines). FINDINGS: the tree branches almost exclusively
@@ -133,6 +146,36 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   guessability": carry/wrap-first explode, d-high-first is 2.2x worse
   at b8 growing to 5.5x at b12, d-low-first degrades 1.1x -> 2.2x.
   Native volume ordering is unbeatable on this family.
+- `synthetictest/selfsim.py` — cross-width self-similarity: is b16 just
+  the b8 circuit plus a cancellable remainder? Static gate library (6
+  shapes at every width), canonical depth-2 local contexts (only 23%
+  of b8's recur in b16), full WL refinement (99.1-99.7% discrete in
+  19-24 rounds: no exact symmetry), the wrap-coupling profile (median
+  key coefficient injects at bit 0; clean shifts decay with width), and
+  the cancellation residual (a true half-plant leaves ONE connected
+  component larger than the whole smaller rung). VERDICT: no
+  cross-width substructure to exploit — see "Scale invariance".
+- `synthetictest/prefix_refute.py` — wrong high-prefix refutation cost:
+  plant a COMPLETE wrong top half of d (true bits flipped) and count
+  the subtree. RESULT: wrong prefixes die fast — 33 nodes (0.21x the
+  b8 tree), 127 (0.10x at b12), and the literal b8 key planted into
+  b16's top 8 bits refutes in 511 (0.03x of 19,985). Complement of
+  carryfirst: ONE wrong high guess survives deep, but a whole wrong
+  prefix over-determines the mod-n quotient and collapses. See "Wrong
+  prefixes die fast".
+- `synthetictest/derivprof.py` — decided-vs-derived attribution per key
+  bit (hook probes; inertness asserted 155/1249). FINDING: a clean
+  LSB->MSB cascade — at b12 exactly d0-d4 are DECIDED (first-known
+  fractions 0.003->0.016, staircase at depths 2/4/6/8/10), d5-d10 are
+  DERIVED immediately after the cascade passes their position, and the
+  MSB is never held by any branch node — it falls only at the leaf.
+  See "The LSB->MSB cascade".
+- `synthetictest/skeleton_check.py` — GF(2)-lift completeness audit:
+  rank of the encoder-emitted linear rows vs rank of the basis
+  recover_xors rebuilds from the clause bitmasks alone. RESULT: exact
+  equality at b8 (3320 = 3320) and b12 (6157 = 6157), union adds
+  nothing — the bitmask lift recovers 100% of the linear skeleton.
+  See "GF(2) lift completeness".
 - `synthetictest/b16_probe.py` — the b=16 cell standalone (past the
   900 s sweep wall) with DECIDE_HOOK heartbeat. RESULT: 19,985 nodes,
   1953 s, key recovered; growth base grows 1.68 -> 2.0/bit.
@@ -315,7 +358,11 @@ high coefficients (only 1-5 of 12 coefficients s*2^j mod n are clean
 shifts before wrapping; the "triangular" region is tiny). b8's 155
 nodes VIOLATE the law upward (0.305x2^8 = 78): the width-8 xorshift is
 nearly degenerate (shift-7 on 8 bits), so the small rung mixes worse —
-the anomaly in the ladder is b8, not b16. Nonce bits at f=1.0 are pure
+the anomaly in the ladder is b8, not b16. At b7 the small-end
+degeneracy turns fatal: pick_curve(7) = (p=79, n=67), but the 7-bit
+xorshift (shifts 3/5/7 on 7 bits) fails nonce validity on 300/300
+draws (289 geq_n, 11 dup) — no b7 instances exist, so b8 is the
+ladder's smallest measurable rung. Nonce bits at f=1.0 are pure
 linear ballast: planting 4 bits of each nonce (16 GF(2) equations on
 12 d-bits) collapses the tree to 1 node — the basis pins d and the
 fixpoint does the rest. CRT/Pohlig-Hellman surface: none — the toy
@@ -351,6 +398,91 @@ the margin WIDENS with width — the tree IS a d-entropy sweep,
 order-insensitive in its exponential part; (2) external true-bit
 information is worth exactly its position premium, and only external
 information can collect it.
+
+**Wrong prefixes die fast (prefix_refute.py, 2026-12-07).** The
+complement of carryfirst: plant a COMPLETE wrong top half of d (true
+bits flipped) and count the refutation subtree. b8: 33 nodes (0.21x
+the full 155-node tree); b12: 127 (0.10x of 1249); cross-width — the
+literal b8 key planted into b16's top 8 bits: 511 nodes (0.03x of
+19,985). A complete wrong high assignment over-determines the mod-n
+quotient and collapses almost immediately, while a SINGLE wrong high
+guess survives deep (carryfirst). Synthesis: fixing high bits — right
+OR wrong — always collapses the tree; the family's entire hardness is
+not knowing WHICH fixed half is true. This answers the "plant the b8
+key into b16's top bits" question directly: a wrong cross-width plant
+is cheap to falsify (511 nodes), but there are 2^(b/2) candidate
+prefixes to falsify, so the entropy sweep of the tree law stands.
+
+**The LSB->MSB cascade (derivprof.py, 2026-12-07).** Decided-vs-derived
+attribution per key bit (inertness asserted: 155/1249 exact). At b12
+the decided set is exactly d0-d4 — first-known fractions 0.003 -> 0.016
+in a clean staircase at depths 2/4/6/8/10 — and d5-d10 are DERIVED by
+propagation immediately after the cascade passes their position; the
+MSB (d11) is known at 0.00 of branch nodes and falls only at the leaf.
+b8 is noisier but the same skeleton (d1-d4 decided, d5-d7 derived, d7
+never held). The tree pays guesses for the low half of the key only;
+the high half is propagation's dividend. This is the mechanistic
+picture behind both the tree law (high-bit plants collapse the tree:
+they hand the cascade its free half directly) and carryfirst (branching
+high-first is suicide: you spend guesses where propagation would have
+paid, and wrong high guesses are invisible until deep).
+
+**Scale invariance: none above the gate library (selfsim.py,
+2026-12-07).** Is the width-2b formula just the width-b circuit plus a
+cancellable remainder? Three probes, three levels, one answer.
+(a) Tiling: every width is built from the SAME six clause shapes, and
+the canonical depth-2 local-context library stays small (235 -> 506
+entries from b8 to b20) — but only 23% of b8's local contexts recur in
+b16, and WL refinement goes 99.1-99.7% discrete in 19-24 rounds at
+every width: the per-position constants fingerprint every site, so
+there is no exact symmetry to quotient by. (b) Wrap coupling (pure
+constant arithmetic): carries only flow up, so lsb(cD[j]) is the
+shallowest output position key bit j touches — and the median
+coefficient injects at bit 0, half of all key/nonce coefficients
+inject below b/2, and clean unwrapped shifts decay with width (25% of
+coefficients at b8 -> 12% at b20). No low cone decoupled from the high
+key bits exists at any width. (c) Cancellation: planting the true LOW
+half of d (what solving a smaller rung would hand you) derives
+3.5-9.2k wires through the carry cascade and kills ~45-51% of clauses,
+but the residual is ALWAYS exactly one connected component spanning
+every surviving clause, is LARGER than the entire b8 formula (28.4k vs
+20.0k clauses for b16-low8), and still contains the full unplanted
+d-half (zero key bits derived). The HIGH-plant control derives fewer
+wires (carry flow runs LSB->MSB, so high plants trigger less cascade)
+and leaves a LARGER residual (33.1k clauses at b16) that is
+nonetheless EASIER by the tree law (2x/bit vs 1.7x/bit): residual size
+does not track difficulty — quotient determination does. Consequence:
+no cross-width substructure, no cone cancellation, no ladder lifting
+between independent instances; the only structure shared across widths
+is the six-shape gate library.
+
+**GF(2) lift completeness (skeleton_check.py, 2026-12-07).** Does the
+bitmask lift lose linear relations the encoder knew about? No: the
+rank of the emitted linear rows equals the rank of the basis
+recover_xors rebuilds from the clause bitmasks alone — exactly, at b8
+(3320 = 3320) and b12 (6157 = 6157) — and the union of the two adds
+nothing. The lift is complete and sound: the adder sum bits lift
+exactly, and the entire residual wall is the degree-2 carry majority,
+invisible to GF(2) linear algebra by DEGREE, not by any flaw in the
+lifting. The adder chains are coherent under the GF(2) view; the
+nonlinearity is irreducible within it.
+
+**Hybrid lazy-column store + the union wall cell (hybrid_ab.py,
+2026-12-07).** jacsat.pack_cols packs dense bigint columns under a byte
+budget and a CSR-backed lazy store above it (occurrence rows from CSR;
+hot fixpoint masks materialized on demand; dense path byte-identical).
+Equivalence: node-exact vs dense (155/155 at b8, 1249/1249 at b12) at
+~1.7x wall on the lazy side; regression gate re-run green after the
+edit (demo 6/6, 7247/155/1249). The wall cell: the b8 pubkey-union
+formula (366,912 vars / 1,158,705 clauses) — 106.29 GB as dense
+columns — packs in 9.8 s at 132 MB peak (806x). Standalone
+differential plant-verify (counter BCP over the clause lists, seeded
+with initially-unit clamp clauses; validated on the sig-only b8 plant,
+6572/6572): the true key satisfies the ENTIRE union — pubkey circuit
+plus four signature circuits over shared d — with 0 unsatisfied
+clauses, all 366,912 vars assigned. The encoding is correct; the
+representation wall is cleared; whether jacsat's lazy propagate can
+SOLVE the planted union at scale is the open cell.
 
 Findings:
 - The blowup is NODES, not per-node cost. 155 -> ~1250 nodes from b=8
@@ -452,7 +584,12 @@ rand3 no-op control matches exactly (7247 = 7247).
   solve(use_xor=0) escape hatch for fat circuits where the recoverable
   XOR basis is O(rows x n) beyond feasibility (added for
   pubkey_union.py; default path unchanged, parity 7247/155/1249
-  re-verified after the edit).
+  re-verified after the edit); hybrid lazy-column store
+  (pack_cols/_ColStore/LazyCols: dense bigint columns under budget, CSR
+  occurrence rows + on-demand hot-window masks above; node-exact at
+  155/1249, ~1.7x wall lazy-side; packs the 106.29 GB b8 union formula
+  at 132 MB, 806x — clears the pubkey_union representation wall;
+  regression gate re-run green after the edit).
 - KILLED: clause learning (net loss + wrong verdicts); backjumping
   (same); PURE_JW branching (lost everywhere, 46x on rand150);
   union XOR rows (slower, no benefit); equivalence folding (profiled:
@@ -484,7 +621,22 @@ rand3 no-op control matches exactly (7247 = 7247).
   width; see "Value != guessability"). CONCLUSION: on this
   family the branch heuristic is not the bottleneck — the tree IS
   focused guessing on the primary unknowns, and the k-bit churn is
-  intrinsic to the instance, not heuristic waste; nogood caching
+  intrinsic to the instance, not heuristic waste; scale-invariant
+  cancellation across widths (selfsim.py: the six-shape gate library
+  is shared, but WL refinement is 99%+ discrete at every width, the
+  median key coefficient injects at bit 0 so no low cone exists, and
+  the residual after a true half-plant is one connected component
+  LARGER than the whole smaller rung — no substructure to cancel
+  into); wrong-prefix asymmetry as a solving shortcut (prefix_refute.py:
+  a COMPLETE wrong top-half of d refutes in 33/127 nodes = 0.21x/0.10x
+  of the full tree at b8/b12, and the literal b8 key planted in b16's
+  top bits refutes in 511 = 0.03x — each wrong hypothesis is cheap to
+  kill, but there are 2^(b/2) of them, so the entropy sweep stands);
+  GF(2)-lift incompleteness hypotheses (skeleton_check.py: no gap —
+  recovered-basis rank equals emitted-row rank EXACTLY at b8 and b12,
+  union adds nothing; the lift captures 100% of the linear skeleton
+  and the residual wall is the degree-2 carry fabric by degree, not by
+  any flaw in the lifting); nogood caching
   (ab_memo.py — veto-only: 0 hits on rand3/b8/b12: dead patterns
   never recur as completed assignments; almost-match forcing: halves
   the rand3-UNSAT tree 7247 -> 3545 nodes at 2.8x per-node cost, and
@@ -509,12 +661,15 @@ rand3 no-op control matches exactly (7247 = 7247).
   incremental updates, no conflict cores. Revisit trigger: a sparse
   static XOR core with n > 50k AND evidence the GF(2) forcing there is
   not already complete — LIN_DEPTH measurements say it is);
-  fat-circuit union cells (pubkey_union.py: column-bigint memory is
-  O(n x m/64) — 24.91 GB at b=7/793k clauses, pack() swaps; lean
-  encodings only). REVISIT PLANNED (user direction): hybrid storage —
-  sparse clause lists as truth, bigint columns materialized on the fly
-  for the hot fixpoint window; pays per-materialization overhead to
-  break the n x m wall and reopen the union cells at b >= 7;
+  fat-circuit union cells UNDER DENSE STORAGE (pubkey_union.py:
+  column-bigint memory is O(n x m/64) — 24.91 GB at b=7/793k clauses,
+  pack() swaps). WALL CLEARED at pack level by the hybrid store
+  (hybrid_ab.py: the b8 union — 366,912 vars / 1,158,705 clauses,
+  106.29 GB dense estimate — packs at 132 MB peak, 806x; encoding
+  validated end-to-end by differential plant-verify: the true key
+  satisfies the full pubkey+sig union with 0 unsat). The union SOLVE
+  cell is reopened; per-node lazy cost at that scale is the open
+  question;
   pseudo-Boolean column lifting on factoring (pb_factor.py: residual
   bounds + lowest-column parity via the new pb hook — WASH, 0-3%
   nodes across 7 cells, forced=0 everywhere; the one 6.7x cell was

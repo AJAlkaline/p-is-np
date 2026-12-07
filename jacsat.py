@@ -6,7 +6,9 @@ vectorized path that is row-for-row identical to the pure fallback).
 
 Clauses live in column-major bitmasks: pos[v] / neg[v] are m-bit ints whose
 bit c says variable v appears positively / negatively in clause c, so every
-clause is tested at once per bitwise operation. On top of that:
+clause is tested at once per bitwise operation. (Past a memory budget,
+pack_cols() swaps the dense lists for a sparse-truth lazy column store —
+identical values through the same list-like interface.) On top of that:
 
   1. XOR recovery  — clause groups whose falsifying patterns form a parity
      coset are literally one GF(2) equation (Tseitin collapses to pure
@@ -372,16 +374,44 @@ def _propagate(pos, neg, all_c, n, lin, occ, known, vals, st, rows, root, wide=0
       st[0], st[4], st[5] = sat, known, vals
       return known, vals, unsat
     c0 = c1 = ovf = 0
-    t = all_v & ~known
-    while t:
-      lb = t & -t
-      lit = (occ[lb.bit_length() - 1]) & unsat & narrow
-      carry = c0 & lit
-      c0 ^= lit
-      carry2 = c1 & carry
-      c1 ^= carry
-      ovf |= carry2
-      t &= t - 1
+    if hasattr(pos, "store") and rows is not None:
+      # lazy columns: row-wise plane build — O(literals) scalar ops
+      # instead of streaming all n column materializations through the
+      # LRU. Counts free literals per unsatisfied narrow clause; the
+      # families here have no var twice in one clause (dupcheck), so
+      # literal counts == the column ripple's var counts.
+      ub = (unsat & narrow).to_bytes((all_c.bit_length() + 7) // 8, "little")
+      kb = known.to_bytes((n + 7) // 8, "little")
+      b0 = bytearray(len(ub))
+      b1 = bytearray(len(ub))
+      bo = bytearray(len(ub))
+      for c, clause in enumerate(rows):
+        if not (ub[c >> 3] >> (c & 7)) & 1:
+          continue
+        cnt = 0
+        for v, sgn in clause:
+          if not (kb[v >> 3] >> (v & 7)) & 1:
+            cnt += 1
+        if cnt & 1:
+          b0[c >> 3] |= 1 << (c & 7)
+        if cnt & 2:
+          b1[c >> 3] |= 1 << (c & 7)
+        if cnt & 4:
+          bo[c >> 3] |= 1 << (c & 7)
+      c0 = int.from_bytes(b0, "little")
+      c1 = int.from_bytes(b1, "little")
+      ovf = int.from_bytes(bo, "little")
+    else:
+      t = all_v & ~known
+      while t:
+        lb = t & -t
+        lit = (occ[lb.bit_length() - 1]) & unsat & narrow
+        carry = c0 & lit
+        c0 ^= lit
+        carry2 = c1 & carry
+        c1 ^= carry
+        ovf |= carry2
+        t &= t - 1
     st[0], st[1], st[2], st[3], st[4], st[5] = sat, c0, c1, ovf, known, vals
   else:
     sat, c0, c1, ovf = st[0], st[1], st[2], st[3]
@@ -587,6 +617,8 @@ def _propagate(pos, neg, all_c, n, lin, occ, known, vals, st, rows, root, wide=0
 def build_rows(pos, neg, m):
   """Clause -> [(var, sign)] adjacency plus the wide-clause mask
   (width > 7 would saturate the 3-plane counters in _propagate)."""
+  if hasattr(pos, "rows_view"):  # lazy column store: rows ARE the truth
+    return pos.rows_view()
   rows = [[] for _ in range(m)]
   for v in range(len(pos)):
     t = pos[v]
@@ -615,7 +647,7 @@ def propagate(pos, neg, all_c, n, eqs, known, vals, pb=None):
   if lin is None:
     return None
   rows, wide = build_rows(pos, neg, all_c.bit_count())
-  occ = [p | g for p, g in zip(pos, neg)]
+  occ = pos.occ_view() if hasattr(pos, "occ_view") else [p | g for p, g in zip(pos, neg)]
   return _propagate(pos, neg, all_c, n, lin, occ, known, vals, [-1, 0, 0, 0, 0, 0, -1], rows, False, wide, pb=pb)
 
 
@@ -904,7 +936,8 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
     stats.update(nodes=0, max_depth=0, newton_calls=0, leaf_calls=0,
                  lift_calls=0, lift_forced=0, lift_unsat=0,
                  memo_learned=0, memo_hits=0, memo_forced=0)
-  pos, neg = pos[:], neg[:]  # learning appends bit columns; never mutate inputs
+  if isinstance(pos, list):  # never mutate inputs (lazy stores are
+    pos, neg = pos[:], neg[:]  # read-only by construction anyway)
   lin = (xor_basis(recover_xors(pos, neg, all_c.bit_count()), n)
          if use_xor else ([], 0, [0] * n, 1))
   # use_xor=0: fat arithmetic circuits (e.g. a full EC scalar-mul CNF)
@@ -918,7 +951,7 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
   m0 = all_c.bit_count()
   orig = (1 << m0) - 1  # learned clauses never enter the bit columns
   rows, wide0 = build_rows(pos, neg, m0)
-  occ = [pos[v] | neg[v] for v in range(n)]  # clause-touch sets (delta scoring)
+  occ = pos.occ_view() if hasattr(pos, "occ_view") else [pos[v] | neg[v] for v in range(n)]  # clause-touch sets (delta scoring)
   ac = [all_c]  # clause mask grows as learned clauses are appended
   wide_m = [wide0]
   trail, lvl, reason, confl, cur = [], [-1] * n, [-1] * n, [-1], [0]
@@ -1221,6 +1254,129 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
       lvl[v] = reason[v] = -1
     r = search(0, 0, [-1, 0, 0, 0, 0, 0, -1], 0)
   return r
+
+
+# ---------------------------------------------------------------------------
+# Hybrid clause-column storage. The solver's native layout is dense
+# column-major bigints (pos[v]/neg[v], m bits each): perfect for the
+# bit-parallel core, but the footprint is 2*n*m/64 words — the wall that
+# killed the pubkey-union cells (24.9 GB at b=7 / 793k clauses). Past a
+# byte budget, pack_cols swaps in a sparse-truth store: per-var CSR
+# occurrence arrays are the truth, column bigints are materialized on
+# demand and LRU-cached. Values are identical through the same list-like
+# interface, so every consumer (propagation planes, newton, leaf, branch
+# scoring) runs unchanged; only the memory scaling changes.
+# ---------------------------------------------------------------------------
+from array import array as _array
+from collections import OrderedDict as _OrderedDict
+
+
+class _ColStore:
+  """Sparse truth (CSR occurrence arrays) + an LRU cache of materialized
+  m-bit column bigints under a byte budget. kind: 0=pos, 1=neg, 2=occ."""
+
+  def __init__(self, cls, n, budget):
+    self.n = n
+    self.m = m = len(cls)
+    posc = [[] for _ in range(n)]
+    negc = [[] for _ in range(n)]
+    for c, clause in enumerate(cls):
+      for v, s in clause:
+        (posc if s else negc)[v].append(c)
+    self.pos_off, self.pos_fl = self._csr(posc)
+    self.neg_off, self.neg_fl = self._csr(negc)
+    self.mbytes = (m + 7) // 8
+    self.maxent = max(64, budget // max(1, 3 * self.mbytes))
+    self.cache = _OrderedDict()
+
+  @staticmethod
+  def _csr(lol):
+    off = _array("Q", [0])
+    for l in lol:
+      off.append(off[-1] + len(l))
+    fl = _array("I")
+    for l in lol:
+      fl.extend(l)
+    return off, fl
+
+  def get(self, v, kind):
+    key = 3 * v + kind
+    x = self.cache.get(key)
+    if x is not None:
+      self.cache.move_to_end(key)
+      return x
+    buf = bytearray(self.mbytes)
+    if kind != 1:  # pos half (or both for occ)
+      off, fl = self.pos_off, self.pos_fl
+      for i in range(off[v], off[v + 1]):
+        c = fl[i]
+        buf[c >> 3] |= 1 << (c & 7)
+    if kind != 0:  # neg half (or both for occ)
+      off, fl = self.neg_off, self.neg_fl
+      for i in range(off[v], off[v + 1]):
+        c = fl[i]
+        buf[c >> 3] |= 1 << (c & 7)
+    x = int.from_bytes(buf, "little")
+    self.cache[key] = x
+    while len(self.cache) > self.maxent:
+      self.cache.popitem(last=False)
+    return x
+
+  def rows(self):
+    """Clause -> [(var, sign)] adjacency + wide mask, straight from the
+    CSR truth — O(literals), no column materialization."""
+    rows = [[] for _ in range(self.m)]
+    for v in range(self.n):
+      off, fl = self.pos_off, self.pos_fl
+      for i in range(off[v], off[v + 1]):
+        rows[fl[i]].append((v, True))
+      off, fl = self.neg_off, self.neg_fl
+      for i in range(off[v], off[v + 1]):
+        rows[fl[i]].append((v, False))
+    wide = 0
+    for c, lits in enumerate(rows):
+      if len(lits) > 7:
+        wide |= 1 << c
+    return rows, wide
+
+
+class LazyCols:
+  """List-like clause-column view over a _ColStore: pos[v] / neg[v] /
+  occ[v] column bigints materialized on demand. Reads are identical to
+  the dense packed lists; only the footprint differs."""
+
+  __slots__ = ("store", "kind")
+
+  def __init__(self, store, kind):
+    self.store = store
+    self.kind = kind
+
+  def __len__(self):
+    return self.store.n
+
+  def __getitem__(self, v):
+    return self.store.get(v, self.kind)
+
+  def occ_view(self):
+    return LazyCols(self.store, 2)
+
+  def rows_view(self):
+    return self.store.rows()
+
+
+def pack_cols(cls, n, budget=1 << 30):
+  """(pos, neg, all_c, n) from a clause list of (var, sign) pairs.
+  Dense bigint columns while the estimated footprint fits `budget`;
+  past it, lazy columns over sparse occurrence arrays."""
+  m = len(cls)
+  if 2 * n * ((m + 63) // 64) * 8 <= budget:
+    pos, neg = [0] * n, [0] * n
+    for c, clause in enumerate(cls):
+      for v, s in clause:
+        (pos if s else neg)[v] |= 1 << c
+    return pos, neg, (1 << m) - 1, n
+  st = _ColStore(cls, n, budget)
+  return LazyCols(st, 0), LazyCols(st, 1), (1 << m) - 1, n
 
 
 def load_dimacs(path):
