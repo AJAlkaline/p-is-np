@@ -62,6 +62,40 @@ def recover_xors(pos, neg, m):
   return eqs
 
 
+def xor_basis(eqs, n):
+  """One-shot Gauss-Jordan consolidation of the recovered XOR system into
+  reduced row-echelon form: fewer, denser rows spanning the same space,
+  with higher-weight derived XORs surfaced by the elimination itself.
+  (Unioning the raw rows back in was measured and rejected: more rows,
+  more commit-ripple cost, no forcing benefit.) Returns (masks,
+  rhs_bits, col, k): masks[i] is the variable bigint of row i, rhs_bits
+  the row-indexed rhs bigint, col[v] the bigint of rows containing v
+  (the transposed storage the forcing loop works on), and k the exact
+  counter-plane count (2^k exceeds every row width). Returns None if
+  elimination produces 0 = 1: UNSAT by pure linear algebra."""
+  rows = [em | (rhs << n) for em, rhs in eqs]
+  rref(rows, n)
+  masks, rhs_bits, col = [], 0, [0] * n
+  width = 0
+  for row in rows:
+    lhs = row & ((1 << n) - 1)
+    if lhs == 0:
+      if (row >> n) & 1:
+        return None
+      continue
+    width = max(width, lhs.bit_count())
+    i = len(masks)
+    masks.append(lhs)
+    if (row >> n) & 1:
+      rhs_bits |= 1 << i
+    t = lhs
+    while t:
+      lb = t & -t
+      col[lb.bit_length() - 1] |= 1 << i
+      t &= t - 1
+  return masks, rhs_bits, col, max(1, width.bit_length())
+
+
 def counting_contradiction(pos, neg, all_c, n):
   """Integer (not GF(2)) linear structure, recovered from the clauses:
   disjoint all-positive clauses give lower bounds Sigma >= 1, cliques of
@@ -135,69 +169,50 @@ def counting_contradiction(pos, neg, all_c, n):
 
 def rref(rows, n):
   """In-place Gauss-Jordan over GF(2); a row holds variable bits plus the
-  rhs at bit n. Returns {pivot_var: row_index}."""
+  rhs at bit n. Pivots are taken in increasing variable order, so the
+  pivot search costs O(#rows) per pivot instead of O(n x #rows) overall.
+  Each pivot round is ONE fused pass over the remaining rows: find the
+  first row holding the pivot bit, collect the other holders, and
+  accumulate the next liveness mask from the rows that stay (holders are
+  OR-ed in after their XOR, so `live` is exact and costs no extra pass).
+  Returns {pivot_var: row_index}."""
   pivots = {}
   pr = 0
-  for v in range(n):
-    b = 1 << v
-    sel = next((r for r in range(pr, len(rows)) if rows[r] & b), -1)
+  R = len(rows)
+  varmask = (1 << n) - 1  # the rhs column is not a pivot candidate
+  live = 0
+  for row in rows:
+    live |= row
+  live &= varmask
+  while live and pr < R:
+    b = live & -live
+    v = b.bit_length() - 1
+    sel = -1
+    holders = []
+    live = 0
+    for r in range(pr, R):
+      row = rows[r]
+      if row & b:
+        if sel < 0:
+          sel = r
+        else:
+          holders.append(r)
+      else:
+        live |= row
     if sel < 0:
-      continue
+      continue  # unreachable while live is exact; kept as a guard
     rows[pr], rows[sel] = rows[sel], rows[pr]
-    for r in range(len(rows)):
-      if r != pr and rows[r] & b:
-        rows[r] ^= rows[pr]
+    prow = rows[pr]
+    for r in holders:  # remaining rows below the pivot
+      rows[r] ^= prow
+      live |= rows[r]
+    for r in range(pr):  # pivot rows above still holding b (full GJ)
+      if rows[r] & b:
+        rows[r] ^= prow
     pivots[v] = pr
     pr += 1
-    if pr == len(rows):
-      break
+    live &= varmask
   return pivots
-
-
-def linear_step(eqs, known, vals, n):
-  """Reduce the linear subsystem by the current assignment and eliminate.
-  Returns (forced_known, forced_vals), or None on a 0 = 1 contradiction."""
-  rows = []
-  for em, rhs in eqs:
-    un = em & ~known
-    if un == 0:
-      if ((em & vals).bit_count() & 1) != rhs:
-        return None
-    else:
-      r = rhs ^ ((em & known & vals).bit_count() & 1)
-      rows.append(un | (r << n))
-  rref(rows, n)
-  fk = fv = 0
-  for row in rows:
-    lhs = row & ((1 << n) - 1)
-    if lhs == 0:
-      if (row >> n) & 1:
-        return None
-    elif lhs & (lhs - 1) == 0:
-      fk |= lhs
-      if (row >> n) & 1:
-        fv |= lhs
-  return fk, fv
-
-
-def xor_scan(eqs, known, vals):
-  """Cheap unit propagation over the linear equations (used below the root,
-  where full elimination is too expensive — the CryptoMiniSat split).
-  Returns (forced_known, forced_vals) or None on a parity conflict."""
-  fk = fv = 0
-  for em, rhs in eqs:
-    un = em & ~known
-    if un == 0:
-      if ((em & vals).bit_count() & 1) != rhs:
-        return None
-    elif un & (un - 1) == 0:
-      need = rhs ^ ((em & known & vals).bit_count() & 1)
-      if fk & un and (1 if fv & un else 0) != need:
-        return None
-      fk |= un
-      if need:
-        fv |= un
-  return fk, fv
 
 
 def sat_mask(pos, neg, x, n):
@@ -213,10 +228,77 @@ def residual(pos, neg, all_c, n, x):
   return (all_c ^ sat_mask(pos, neg, x, n)).bit_count()
 
 
-def propagate(pos, neg, all_c, n, eqs, known, vals, root=False):
-  """Fixpoint of bit-parallel BCP and GF(2) linear forcing.
-  Returns (known, vals, unsat) or None on conflict."""
-  while True:
+def planes_apply(occ, unsat, new_k, planes):
+  """Parallel decrement of every unsatisfied clause holding a newly
+  assigned variable; one pass over the batch (O(|new_k|) bigint ops).
+  occ[v] = pos[v]|neg[v] precomputed by the caller; vars occurring in
+  no unsatisfied clause (lit == 0) add nothing and are skipped."""
+  c0, c1, ovf = planes
+  t = new_k
+  while t:
+    lb = t & -t
+    lit = occ[lb.bit_length() - 1] & unsat
+    if lit:
+      b1 = lit & ~c0
+      c0 ^= lit
+      b2 = b1 & ~c1
+      c1 ^= b1
+      ovf ^= b2
+    t &= t - 1
+  return c0, c1, ovf
+
+
+def linear_step(masks, rhs_bits, known, vals, n):
+  """Full elimination over the basis rows reduced by the current
+  assignment (root only — catches forced units that no single row shows
+  on its own). Returns (forced_known, forced_vals) or None on 0 = 1."""
+  rows = []
+  for ri in range(len(masks)):
+    em = masks[ri]
+    un = em & ~known
+    if un == 0:
+      if ((em & vals).bit_count() & 1) != (rhs_bits >> ri) & 1:
+        return None
+    else:
+      r = ((rhs_bits >> ri) & 1) ^ ((em & known & vals).bit_count() & 1)
+      rows.append(un | (r << n))
+  rref(rows, n)
+  fk = fv = 0
+  for row in rows:
+    lhs = row & ((1 << n) - 1)
+    if lhs == 0:
+      if (row >> n) & 1:
+        return None
+    elif lhs & (lhs - 1) == 0:
+      fk |= lhs
+      if (row >> n) & 1:
+        fv |= lhs
+  return fk, fv
+
+
+def _propagate(pos, neg, all_c, n, lin, occ, known, vals, st, rows, root, wide=0, ctx=None):
+  """Stateful fixpoint of bit-parallel BCP and GF(2) linear forcing.
+  st = [sat, c0, c1, ovf, known, vals, lin_seen] caches the counter
+  planes across search nodes (st[0] < 0 => cold start): a node pays
+  O(#newly assigned) instead of rebuilding the planes in O(n) on every
+  call; lin_seen is the known-mask at the last lazy basis scan (-1 =
+  never scanned), which makes that scan delta-driven too. Per-clause
+  free-literal counts live in 3 bit-planes: count = c0 + 2*c1 + 4*ovf,
+  exact for widths 0..7; wider clauses (mask `wide`) are checked
+  explicitly each round via `rows` since their counts would saturate.
+  `rows` (clause -> literal list) lets the unit scan iterate only the
+  unit clauses instead of all variables. Linear forcing runs as a lazy
+  scan over the consolidated XOR basis lin = (masks, rhs_bits, col, k)
+  whenever BCP stalls. Returns (known, vals, unsat) or None on conflict;
+  callers snapshot st and restore on backtrack. When ctx (a dict with
+  trail/lvl/reason/level/confl) is given, forced variables record their
+  forcing clause as the reason, assignments are appended to the trail,
+  and ctx['confl'][0] receives the conflicting clause id (-1 for a
+  linear contradiction, which has no clause)."""
+  masks, rhs_bits, col = lin[0], lin[1], lin[2]
+  all_v = (1 << n) - 1
+  narrow = all_c & ~wide
+  if st[0] < 0:  # cold: build sat mask and counter planes from scratch
     sat = 0
     t = known
     while t:
@@ -226,75 +308,263 @@ def propagate(pos, neg, all_c, n, eqs, known, vals, root=False):
       t &= t - 1
     unsat = all_c ^ sat
     if unsat == 0:
+      st[0], st[4], st[5] = sat, known, vals
       return known, vals, unsat
-
-    # 3-bit-plane ripple counter: literal count of every unsat clause at once
-    free = ((1 << n) - 1) & ~known
     c0 = c1 = ovf = 0
-    t = free
+    t = all_v & ~known
     while t:
       lb = t & -t
-      lit = (pos[lb.bit_length() - 1] | neg[lb.bit_length() - 1]) & unsat
+      lit = (occ[lb.bit_length() - 1]) & unsat & narrow
       carry = c0 & lit
       c0 ^= lit
       carry2 = c1 & carry
       c1 ^= carry
       ovf |= carry2
       t &= t - 1
-    if unsat & ~(c0 | c1 | ovf):
-      return None  # empty clause
+    st[0], st[1], st[2], st[3], st[4], st[5] = sat, c0, c1, ovf, known, vals
+  else:
+    sat, c0, c1, ovf = st[0], st[1], st[2], st[3]
+    delta = known & ~st[4]
+    if delta:  # assignments since the planes were cached: apply incrementally
+      pre = (all_c ^ sat) & narrow  # unsatisfied before the delta batch
+      t = delta
+      while t:
+        lb = t & -t
+        v = lb.bit_length() - 1
+        sat |= pos[v] if vals & lb else neg[v]
+        t &= t - 1
+      c0, c1, ovf = planes_apply(occ, pre, delta, (c0, c1, ovf))
+      st[0], st[1], st[2], st[3], st[4], st[5] = sat, c0, c1, ovf, known, vals
+    unsat = all_c ^ sat
 
+  while True:
+    if unsat == 0:
+      st[0], st[1], st[2], st[3], st[4], st[5] = sat, c0, c1, ovf, known, vals
+      return known, vals, unsat
+    if (unsat & narrow) & ~(c0 | c1 | ovf):
+      if ctx is not None:
+        ctx['confl'][0] = ((unsat & narrow) & ~(c0 | c1 | ovf)).bit_length() - 1
+      return None  # empty clause (narrow)
     new_k = new_v = 0
-    units = unsat & c0 & ~c1 & ~ovf
-    t = free
+    t = unsat & wide  # wide clauses: exact free-literal check, no planes
     while t:
       lb = t & -t
-      v = lb.bit_length() - 1
-      fp, fn = pos[v] & units, neg[v] & units
-      if fp and fn:
-        return None
-      if fp:
-        if new_k & lb and not new_v & lb:
-          return None
-        new_k |= lb
-        new_v |= lb
-      elif fn:
-        if new_k & lb and new_v & lb:
-          return None
-        new_k |= lb
+      wc = lb.bit_length() - 1
+      cnt = 0
+      for v, sgn in rows[wc]:
+        if known >> v & 1:
+          continue
+        cnt += 1
+        if cnt > 1:
+          break
+        fv, fs = v, sgn
+      if cnt == 0:
+        if ctx is not None:
+          ctx['confl'][0] = wc
+        return None  # empty clause (wide)
+      if cnt == 1:
+        if new_k >> fv & 1:
+          if bool(new_v >> fv & 1) != fs:
+            if ctx is not None:
+              ctx['confl'][0] = wc
+              ctx['lvl'][fv] = ctx['level'][0]
+            return None
+        else:
+          new_k |= 1 << fv
+          if fs:
+            new_v |= 1 << fv
+          if ctx is not None:
+            ctx['reason'][fv] = wc
       t &= t - 1
-
-    if new_k == 0:  # BCP stalled -> linear reasoning
-      out = (
-          linear_step(eqs, known, vals, n)
-          if root
-          else xor_scan(eqs, known, vals)
-      )
-      if out is None:
-        return None
-      new_k, new_v = out
+    units = (unsat & narrow) & c0 & ~c1 & ~ovf
+    if units and rows is not None:  # walk unit clauses, not all variables
+      t = units
+      while t:
+        lb = t & -t
+        uc = lb.bit_length() - 1
+        for v, sgn in rows[uc]:
+          if known >> v & 1:
+            continue
+          if new_k >> v & 1:
+            if bool(new_v >> v & 1) != sgn:
+              if ctx is not None:
+                ctx['confl'][0] = uc
+                ctx['lvl'][v] = ctx['level'][0]
+              return None
+            break
+          new_k |= 1 << v
+          if sgn:
+            new_v |= 1 << v
+          if ctx is not None:
+            ctx['reason'][v] = uc
+          break
+        t &= t - 1
+    elif units:
+      t = all_v & ~known
+      while t:
+        lb = t & -t
+        v = lb.bit_length() - 1
+        fp, fn = pos[v] & units, neg[v] & units
+        if fp and fn:
+          if ctx is not None:
+            ctx['confl'][0] = (fp & -fp).bit_length() - 1
+            ctx['reason'][v] = (fn & -fn).bit_length() - 1
+            ctx['lvl'][v] = ctx['level'][0]
+          return None
+        if fp:
+          if new_k & lb and not new_v & lb:
+            if ctx is not None:
+              ctx['confl'][0] = (fp & -fp).bit_length() - 1
+              ctx['lvl'][v] = ctx['level'][0]
+            return None
+          new_k |= lb
+          new_v |= lb
+          if ctx is not None:
+            ctx['reason'][v] = (fp & -fp).bit_length() - 1
+        elif fn:
+          if new_k & lb and new_v & lb:
+            if ctx is not None:
+              ctx['confl'][0] = (fn & -fn).bit_length() - 1
+              ctx['lvl'][v] = ctx['level'][0]
+            return None
+          new_k |= lb
+          if ctx is not None:
+            ctx['reason'][v] = (fn & -fn).bit_length() - 1
+        t &= t - 1
+    if new_k == 0:  # BCP stalled -> linear forcing
+      if root:  # full re-elimination over the substituted basis rows
+        out = linear_step(masks, rhs_bits, known, vals, n)
+        if out is None:
+          if ctx is not None:
+            ctx['confl'][0] = -1  # GF(2) contradiction: no single clause
+          return None
+        new_k, new_v = out
+        if ctx is not None:
+          t = new_k
+          while t:  # GF(2)-forced variables have no clausal reason
+            lb = t & -t
+            ctx['reason'][lb.bit_length() - 1] = -2
+            t &= t - 1
+      else:  # lazy scan of the basis rows (deep: elimination is too dear)
+        # Incremental: a row's free support em & ~known can only have
+        # shrunk if the row holds a variable assigned since the last
+        # scan, so visit only rows touched by the delta (transposed
+        # index col[v] = rows holding v). st[6] is the known-mask at the
+        # last scan (-1 = never: full scan — weight-1 rows must fire).
+        # Unaffected rows kept their free support, hence are still
+        # non-unit and non-contradicted: the fired set is identical.
+        if st[6] < 0:
+          aff = (1 << len(masks)) - 1
+        else:
+          aff = 0
+          t = known & ~st[6]
+          while t:
+            lb = t & -t
+            aff |= col[lb.bit_length() - 1]
+            t &= t - 1
+        st[6] = known
+        t = aff
+        while t:
+          lb = t & -t
+          ri = lb.bit_length() - 1
+          em = masks[ri]
+          un = em & ~known
+          if un == 0:
+            if ((em & vals).bit_count() & 1) != (rhs_bits >> ri) & 1:
+              if ctx is not None:
+                ctx['confl'][0] = -1  # GF(2) contradiction: no single clause
+              return None
+          elif un & (un - 1) == 0:
+            need = ((rhs_bits >> ri) & 1) ^ ((em & known & vals).bit_count() & 1)
+            if new_k & un and bool(new_v & un) != bool(need):
+              if ctx is not None:
+                ctx['confl'][0] = -1  # two rows force the same var both ways
+              return None
+            new_k |= un
+            if need:
+              new_v |= un
+            if ctx is not None:
+              ctx['reason'][un.bit_length() - 1] = -2  # no clausal reason
+          t &= t - 1
       if new_k == 0:
+        st[0], st[1], st[2], st[3], st[4], st[5] = sat, c0, c1, ovf, known, vals
         return known, vals, unsat
 
+    if ctx is not None:
+      t = new_k
+      while t:
+        lb = t & -t
+        v = lb.bit_length() - 1
+        ctx['trail'].append(v)
+        ctx['lvl'][v] = ctx['level'][0]
+        ctx['phase'][v] = bool(new_v & lb)
+        t &= t - 1
     known |= new_k
     vals = (vals & ~new_k) | (new_v & new_k)
+    t = new_k
+    while t:  # clauses satisfied by the batch
+      lb = t & -t
+      v = lb.bit_length() - 1
+      sat |= pos[v] if new_v & lb else neg[v]
+      t &= t - 1
+    c0, c1, ovf = planes_apply(occ, unsat & narrow, new_k, (c0, c1, ovf))
+    st[0], st[1], st[2], st[3], st[4], st[5] = sat, c0, c1, ovf, known, vals
+    unsat = all_c ^ sat
+
+
+def build_rows(pos, neg, m):
+  """Clause -> [(var, sign)] adjacency plus the wide-clause mask
+  (width > 7 would saturate the 3-plane counters in _propagate)."""
+  rows = [[] for _ in range(m)]
+  for v in range(len(pos)):
+    t = pos[v]
+    while t:
+      lb = t & -t
+      rows[lb.bit_length() - 1].append((v, True))
+      t &= t - 1
+    t = neg[v]
+    while t:
+      lb = t & -t
+      rows[lb.bit_length() - 1].append((v, False))
+      t &= t - 1
+  wide = 0
+  for c, lits in enumerate(rows):
+    if len(lits) > 7:
+      wide |= 1 << c
+  return rows, wide
+
+
+def propagate(pos, neg, all_c, n, eqs, known, vals):
+  """One-shot fixpoint (stateless wrapper kept for callers that verify
+  encodings by planting assignments). Returns (known, vals, unsat)."""
+  lin = xor_basis(eqs, n)
+  if lin is None:
+    return None
+  rows, wide = build_rows(pos, neg, all_c.bit_count())
+  occ = [p | g for p, g in zip(pos, neg)]
+  return _propagate(pos, neg, all_c, n, lin, occ, known, vals, [-1, 0, 0, 0, 0, 0, -1], rows, False, wide)
 
 
 def solve_null(J, y, n):
   """Solve J·dx = y over GF(2) from column masks; returns the particular
-  solution (free variables = 0) plus a nullspace basis."""
+  solution (free variables = 0) plus a nullspace basis. Rows are built by
+  transposing the columns: total work is O(#ones in J), not O(|act|*n)."""
   act = y
   for v in range(n):
     act |= J[v]
+  rowmap = {}
+  for v in range(n):
+    t = J[v] & act
+    while t:
+      lb = t & -t
+      rowmap[lb.bit_length() - 1] = rowmap.get(lb.bit_length() - 1, 0) | (1 << v)
+      t &= t - 1
   rows = []
   t = act
   while t:
     lb = t & -t
     r_idx = lb.bit_length() - 1
-    row = 0
-    for v in range(n):
-      if (J[v] >> r_idx) & 1:
-        row |= 1 << v
+    row = rowmap.get(r_idx, 0)
     if (y >> r_idx) & 1:
       row |= 1 << n
     rows.append(row)
@@ -315,14 +585,48 @@ def solve_null(J, y, n):
   return dx, nulls
 
 
-def newton(pos, neg, all_c, n, known, vals, steps=6):
+def newton(pos, neg, all_c, n, known, vals, steps=6, rows=None, occ=None):
   """GF(2) Newton descent. The Jacobian is the exact Boolean difference of
   the clause-satisfaction map (prefix/suffix ORs in O(n)); each candidate
   step — the particular solution and its sparsest nullspace-equivalent
   alternatives — is scored by the exact residual, and a step is taken only
-  if it strictly improves. First stall aborts the probe."""
+  if it strictly improves. First stall aborts the probe. Probes whose
+  eliminated row count exceeds NEWTON_ACT_BUDGET are refused up front.
+  When rows/occ are given, candidate scoring is an exact delta over the
+  clauses touching the flipped variables (full residual when the touched
+  set is large)."""
   free = ((1 << n) - 1) & ~known
   x = vals & known
+  m = all_c.bit_count()
+
+  def score(d, base):
+    if rows is None:
+      return residual(pos, neg, all_c, n, x ^ d)
+    touched = 0
+    t = d
+    while t:
+      lb = t & -t
+      touched |= occ[lb.bit_length() - 1]
+      t &= t - 1
+    if touched.bit_count() > m // 4:
+      return residual(pos, neg, all_c, n, x ^ d)
+    xd = x ^ d
+    delta = 0  # newly satisfied minus newly falsified inside touched
+    t = touched
+    while t:
+      lb = t & -t
+      before = after = False
+      for v, sgn in rows[lb.bit_length() - 1]:
+        if bool((x >> v) & 1) == sgn:
+          before = True
+        if bool((xd >> v) & 1) == sgn:
+          after = True
+        if before and after:
+          break
+      delta += after - before
+      t &= t - 1
+    return base - delta
+
   for _ in range(steps):
     act = [pos[v] if (x >> v) & 1 else neg[v] for v in range(n)]
     pre = [0] * (n + 1)
@@ -337,19 +641,27 @@ def newton(pos, neg, all_c, n, known, vals, steps=6):
       other = pre[v] | suf
       J[v] = (other | pos[v]) ^ (other | neg[v])
       suf |= act[v]
+    if not any(J):
+      return None  # flat Jacobian: no linearization can move
+    act = y
+    for v in range(n):
+      act |= J[v]
+    if act.bit_count() > NEWTON_ACT_BUDGET:
+      return None  # elimination cost exceeds what the probe can earn
     dx, nulls = solve_null(J, y, n)
     dx &= free
     nulls.sort(key=int.bit_count)
-    err = y.bit_count()
+    base = y.bit_count()  # residual of x: the FIXED scoring reference
     best_d = None
+    best_e = base
     for d in [dx] + [(dx ^ w) & free for w in nulls[:12]]:
-      e = residual(pos, neg, all_c, n, x ^ d)
-      if e < err:
-        best_d, err = d, e
+      e = score(d, base)
+      if e < best_e:
+        best_d, best_e = d, e
     if best_d is None:
       return None  # non-linear barrier: no strictly improving step
     x ^= best_d
-    if err == 0:
+    if best_e == 0:
       return x
   return None
 
@@ -403,42 +715,423 @@ def leaf(pos, neg, unsat, free, n):
   return x
 
 
-def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16):
-  """Full pipeline: XOR recovery -> BCP + GF(2) forcing -> Newton probe ->
-  DPLL on the most-constraining free variable -> truth-table leaves."""
-  eqs = recover_xors(pos, neg, all_c.bit_count())
+USE_ROWS = True  # debug switch: fall back to the all-variable unit scan
+# Newton probes are gated on eliminated-row count: rref cost grows
+# quadratically in rows, and profiling showed one huge root probe eating
+# ~80% of an ecdsa8 solve and failing. Probes bigger than the budget cost
+# more than they earn (measured: every family was faster with them off).
+NEWTON_ACT_BUDGET = 512
+LEARN_HOOK = None  # test hook: called with each learned clause (debug only)
+# BRANCH_HOOK: fn(free, known, vals, unsat, depth, ctx) -> bitmask of preferred
+# branch variables; the volume scorer then argmaxes over free & boost (falling
+# back to free when the hook is silent or disjoint). Guidance only — which free
+# variable to branch on never affects soundness or completeness, so a bad hook
+# costs time, never correctness. circprobe.py hangs a circuit-Jacobian voter
+# here; ships None (byte-identical search behavior).
+BRANCH_HOOK = None
+# DECIDE_HOOK: fn(bv, depth) called with each chosen branch variable.
+# Pure instrumentation (cf. stats); None ships inert.
+DECIDE_HOOK = None
+PHASE_SAVE = True  # False: decisions always try True first (pre-v3 polarity)
+# PURE_JW branch heuristic: measured and REMOVED — lost on every family
+# (46x on rand150 UNSAT), volume scoring with phase saving stays.
+# Clause learning: shelved. Measured a net loss on every family (storms on
+# easy instances, no wins on hard ones) and it fights the design: the counter
+# planes want a static clause set, GF(2)-forced vars have no clausal reason
+# for conflict analysis, and the backjump protocol added the only wrong
+# verdicts the solver has ever produced. The code stays behind the flag as a
+# research artifact; LEARN=True is experimental and NOT trusted.
+LEARN = False  # no clause database — monotone DPLL + GF(2) search
+BACKJUMP = True  # (only consulted when LEARN=True)
+# MEMO: veto-only nogood cache — learning without the parts that hurt.
+# On each conflict the responsible cut (1UIP via analyze(); the decision
+# stack for GF(2)/leaf contradictions, which have no conflict clause) is
+# cached as (mask, values): any node whose assignment CONTAINS a cached
+# dead pattern retreats chronologically before branching. The clause set,
+# counter planes and basis are never touched — no re-propagation of
+# learned clauses, no backjumping, no reason bookkeeping beyond what the
+# trail already keeps: monotone by construction. Ships OFF.
+#
+# MEASURED (ab_memo.py): veto-only NEVER fires — 0 hits on rand3 (2571
+# entries), b8 (73), b12 (621). Dead patterns do not recur as completed
+# assignments; CDCL's power is learned clauses firing as UNITS on
+# all-but-one matches. MEMO_FORCE adds exactly that half: an entry with
+# exactly one unmatched bit forces it away from the dead value, then
+# propagation resumes (the ANF-style continue). Still no clause
+# appending, no plane invalidation, no backjumping.
+MEMO = False
+MEMO_FORCE = False  # requires MEMO; almost-match entries force the last bit
+MEMO_MAX = 4096  # FIFO cap; oldest dead patterns evicted first
+# ANF monomial lift: a SOUND extra propagator (see anf_lift.py). Each clause
+# becomes one exact GF(2) equation over the monomials of its own variables;
+# RREF of the residual system forces units and detects contradictions that
+# BCP + the parity basis miss. It strictly dominates recover_xors on
+# refutation power (measured on small randoms: recover_xors proved 0/1136
+# UNSAT, the lift proved 631, +1 XL round 1130). Degree-bounded, so it never
+# claims completeness and degrades to "forces nothing", never to a wrong
+# answer (oracle-checked: verdict/witness parity with the lift off over
+# thousands of instances).
+#
+# MEASURED, unplanted random 3-SAT at threshold: a NET LOSS as a per-node
+# propagator and it does NOT remove search. The node savings are marginal
+# (rand3-20: 14->10 nodes; rand3-30: 8->6) and the per-node RREF costs more
+# than it saves; one XL round is catastrophic (rand3-30: 16 s for the same
+# 6 nodes). This is the Omega(n) polynomial-calculus-degree wall for random
+# 3-SAT, not a tuning problem — no bounded-degree lift refutes this family,
+# so search stays fundamental here. Documented, like PURE_JW and LEARN.
+#
+# Its real home is the ROOT: one sound refutation + unit-forcing pass that
+# strengthens recover_xors + counting_contradiction on STRUCTURED families
+# (Tseitin mixed with nonlinearities, crafted, crypto). Ships OFF; the hook
+# runs unconditionally at depth 0 and, below depth 0, only on a small
+# residual (just above leaf_vars, where it is affordable). XL stays available
+# but is expensive and experimental — leave it at 0 unless measuring.
+ANF_LIFT = False        # run the lift (root pass + budgeted deep nodes)
+ANF_LIFT_XL = 0         # XL multiplication rounds (0 = native clause degree)
+ANF_LIFT_MAXFREE = 20   # below root, only fire when <= this many free vars
+ANF_LIFT_MAXCOLS = 8192  # hard monomial cap per call: bail ("TOOBIG"), never grind
+_anf_lift = None        # lazily imported module handle (see solve())
+
+
+def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None):
+  """Full pipeline: XOR recovery -> one-shot Gauss-Jordan consolidation
+  of the linear system -> BCP + lazy basis-row scan on every stall ->
+  Newton probe -> DPLL search -> truth-table leaves.
+
+  The search threads one mutable propagation state (counter planes
+  cached between nodes, snapshotted and restored on backtrack), so a
+  node costs O(#newly assigned) instead of an O(n) plane rebuild. The
+  branch heuristic scores free variables against a <=64-clause sample
+  of the unsatisfied mask, with phase saving on polarity. Conflict-
+  driven learning machinery (1UIP analyze, backjumping, restarts)
+  remains behind the LEARN/BACKJUMP flags but ships disabled: measured
+  a net loss on every family, and its backjump protocol produced the
+  only wrong verdicts this solver has ever returned.
+
+  stats: optional dict; when given, filled with {nodes, max_depth,
+  newton_calls, leaf_calls} — pure instrumentation, no behavior change."""
+  import sys
+
+  global _anf_lift
+  if ANF_LIFT and _anf_lift is None:
+    import anf_lift as _anf_lift
+  sys.setrecursionlimit(max(sys.getrecursionlimit(), 2 * n + 1000))
+  if stats is not None:
+    stats.update(nodes=0, max_depth=0, newton_calls=0, leaf_calls=0,
+                 lift_calls=0, lift_forced=0, lift_unsat=0,
+                 memo_learned=0, memo_hits=0, memo_forced=0)
+  pos, neg = pos[:], neg[:]  # learning appends bit columns; never mutate inputs
+  lin = xor_basis(recover_xors(pos, neg, all_c.bit_count()), n)
+  if lin is None:
+    return None  # 0 = 1 under GF(2): UNSAT by pure linear algebra
   if counting_contradiction(pos, neg, all_c, n):
     return None  # UNSAT by pure integer counting (e.g. pigeonhole)
   all_v = (1 << n) - 1
+  m0 = all_c.bit_count()
+  orig = (1 << m0) - 1  # learned clauses never enter the bit columns
+  rows, wide0 = build_rows(pos, neg, m0)
+  occ = [pos[v] | neg[v] for v in range(n)]  # clause-touch sets (delta scoring)
+  ac = [all_c]  # clause mask grows as learned clauses are appended
+  wide_m = [wide0]
+  trail, lvl, reason, confl, cur = [], [-1] * n, [-1] * n, [-1], [0]
+  decs = []
+  phase = [True] * n  # last assigned polarity per variable (phase saving)
+  ctx = {'trail': trail, 'lvl': lvl, 'reason': reason, 'level': cur,
+         'confl': confl, 'phase': phase}
+  conf = [0]  # conflicts since solve start; geometric restart budget
+  budget = [200]
 
-  def search(known, vals, depth=0):
-    out = propagate(pos, neg, all_c, n, eqs, known, vals, root=(depth == 0))
-    if out is None:
-      return None
-    known, vals, unsat = out
-    if unsat == 0:
-      return vals & known
-    free = all_v & ~known
-    if newton_steps and (depth == 0 or unsat.bit_count() <= 24):
-      w = newton(pos, neg, all_c, n, known, vals, newton_steps)
-      if w is not None:
-        return w
-    if free.bit_count() <= leaf_vars:
-      r = leaf(pos, neg, unsat, free, n)
-      return None if r is None else (vals & known) | r
-    best, score = 0, -1
-    t = free
-    while t:
-      lb = t & -t
-      v = lb.bit_length() - 1
-      s = ((pos[v] | neg[v]) & unsat).bit_count()
-      if s > score:
-        best, score = lb, s
-      t &= t - 1
-    r = search(known | best, vals | best, depth + 1)
-    return r if r is not None else search(known | best, vals & ~best, depth + 1)
+  # Veto-only nogood cache (MEMO): (mask, values) pairs; a node whose
+  # assignment contains one is dead. Local to this solve() call.
+  from collections import deque
+  memo = deque(maxlen=MEMO_MAX)
 
-  return search(0, 0)
+  def memo_learn(lits):
+    """lits: a learned clause as (var, sgn); the dead pattern falsifies
+    every literal (v = not sgn)."""
+    m = v = 0
+    for var, sgn in lits:
+      m |= 1 << var
+      if not sgn:
+        v |= 1 << var
+    for em, ev in memo:
+      if em == m and ev == v:
+        return
+    memo.append((m, v))
+    if stats is not None:
+      stats['memo_learned'] += 1
+
+  def memo_dead(known, vals):
+    for m, v in memo:
+      if not (m & ~known) and (vals & m) == v:
+        return True
+    return False
+
+  def memo_probe(known, vals):
+    """Almost-match forcing (MEMO_FORCE): an entry whose known bits all
+    match the dead pattern and which has exactly ONE unknown bit forces
+    that bit away from the dead value (the asserting-unit behavior of a
+    learned clause, from the side table). Returns (fk, fv); None on a
+    force/force conflict (node is dead)."""
+    fk = fv = 0
+    for m, v in memo:
+      mk = m & known
+      if (vals & mk) != (v & mk):
+        continue  # a known bit already escapes the pattern
+      un = m & ~known
+      if not un or un & (un - 1):
+        continue  # dead (veto path) or not unit
+      fv_bit = 0 if v & un else un
+      if fk & un and bool(fv & un) != bool(fv_bit):
+        return None  # two entries force the same var both ways
+      fk |= un
+      fv |= fv_bit
+    return fk, fv
+
+  def learn(clause):
+    if LEARN_HOOK:
+      LEARN_HOOK(clause)
+    c = len(rows)
+    rows.append(list(clause))
+    for v, sgn in clause:  # real bit columns: sat tracks learned clauses too
+      (pos if sgn else neg)[v] |= 1 << c
+    wide_m[0] |= 1 << c
+    ac[0] |= 1 << c
+
+  def analyze(confl_c):
+    """First-UIP: resolve the conflict clause against forcing reasons
+    until one current-level literal remains. Returns (clause, backlevel):
+    backlevel is the deepest level among the other literals (0 if none).
+    Variables with no clausal reason (decisions, GF(2)-forced) are not
+    resolvable; if they are all that remains, the walk stops and the
+    weakened clause is kept — sound, just less aggressive."""
+    clause = {}
+    for v, sgn in rows[confl_c]:
+      clause[v] = sgn
+    level = cur[0]
+    cnt = sum(1 for v in clause if lvl[v] == level)
+    lvl_start = len(trail)  # first trail index of the current level
+    while lvl_start > 0 and lvl[trail[lvl_start - 1]] == level:
+      lvl_start -= 1
+    i = len(trail)
+    while cnt > 1 and i > lvl_start:
+      i -= 1
+      v = trail[i]
+      if v not in clause or lvl[v] != level or reason[v] < 0:
+        continue
+      del clause[v]
+      cnt -= 1
+      for u, sgn in rows[reason[v]]:
+        if u != v and u not in clause:
+          clause[u] = sgn
+          if lvl[u] == level:
+            cnt += 1
+    if not clause or cnt == 0:  # nothing resolvable: decision nogood
+      return [(v, not b) for v, b in decs], level - 1
+    top = max(lvl[v] for v in clause)
+    bl = max([lvl[v] for v in clause if lvl[v] < top] or [0])
+    return list(clause.items()), bl
+
+  def search(known, vals, st, depth):
+    if stats is not None:
+      stats['nodes'] += 1
+      stats['max_depth'] = max(stats['max_depth'], depth)
+    while True:
+      cur[0] = depth
+      confl[0] = -2  # sentinel: no conflict seen yet
+      out = _propagate(
+          pos, neg, ac[0], n, lin, occ, known, vals, st,
+          rows if USE_ROWS else None, depth == 0, wide_m[0], ctx,
+      )
+      if out is None:
+        if depth == 0:
+          return None  # conflict at the root: UNSAT
+        if MEMO:
+          if confl[0] >= 0:
+            mc, _ = analyze(confl[0])
+          else:  # GF(2) contradiction: no conflict clause — decision nogood
+            mc = [(v, not b) for v, b in decs]
+          memo_learn(mc)
+        if not LEARN:
+          return ("BJ", depth - 1)  # no clause database: chronological retreat
+        if confl[0] >= 0:
+          clause, bl = analyze(confl[0])
+          if not BACKJUMP:
+            bl = depth - 1  # same learned clause, chronological retreat
+        else:  # linear contradiction: no clause; blame the decisions
+          clause, bl = [(v, not b) for v, b in decs], depth - 1
+        learn(clause)
+        conf[0] += 1
+        if conf[0] >= budget[0]:  # restart: learned clauses + phases survive
+          budget[0] += budget[0] // 2 + 100
+          return ("BJ", 0)
+        return ("BJ", bl)
+      known, vals, unsat = out
+      if unsat == 0:
+        return vals & known
+      if MEMO and memo and memo_dead(known, vals):
+        if stats is not None:
+          stats['memo_hits'] += 1
+        if depth == 0:
+          return None
+        return ("BJ", depth - 1)  # cached dead pattern: cheap retreat
+      if MEMO and MEMO_FORCE and memo:
+        mp = memo_probe(known, vals)
+        if mp is None:  # force/force conflict from cached patterns
+          if depth == 0:
+            return None
+          return ("BJ", depth - 1)
+        fk, fv = mp
+        if fk:
+          if stats is not None:
+            stats['memo_forced'] += fk.bit_count()
+          t = fk
+          while t:  # record like any forced var: trail, no clausal reason
+            lb = t & -t
+            vv = lb.bit_length() - 1
+            trail.append(vv)
+            lvl[vv] = depth
+            reason[vv] = -2
+            phase[vv] = bool(fv & lb)
+            t &= t - 1
+          known |= fk
+          vals = (vals & ~fk) | (fv & fk)
+          continue  # re-propagate: _propagate picks up the delta
+      free = all_v & ~known
+      if ANF_LIFT and (depth == 0 or free.bit_count() <= ANF_LIFT_MAXFREE):
+        if stats is not None:
+          stats['lift_calls'] = stats.get('lift_calls', 0) + 1
+        lf = _anf_lift.lift_forced(pos, neg, orig, n, known, vals,
+                                   ANF_LIFT_XL, ANF_LIFT_MAXCOLS)
+        if lf is None:  # linear-system contradiction: sound conflict
+          if stats is not None:
+            stats['lift_unsat'] = stats.get('lift_unsat', 0) + 1
+          if depth == 0:
+            return None
+          confl[0] = -1  # no single clause: a GF(2)-style contradiction
+          if not LEARN:
+            return ("BJ", depth - 1)
+          learn([(v, not b) for v, b in decs])
+          conf[0] += 1
+          if conf[0] >= budget[0]:
+            budget[0] += budget[0] // 2 + 100
+            return ("BJ", 0)
+          return ("BJ", depth - 1)
+        if lf != "TOOBIG":
+          fk, fv = lf
+          fk &= ~known  # only genuinely new forced literals
+          if fk:
+            if stats is not None:
+              stats['lift_forced'] = stats.get('lift_forced', 0) + fk.bit_count()
+            t = fk
+            while t:  # record like any forced var: trail entry, no clausal reason
+              lb = t & -t
+              v = lb.bit_length() - 1
+              trail.append(v)
+              lvl[v] = depth
+              reason[v] = -2
+              phase[v] = bool(fv & lb)
+              t &= t - 1
+            known |= fk
+            vals = (vals & ~fk) | (fv & fk)
+            continue  # re-propagate: _propagate picks up the delta next round
+      if newton_steps and (depth == 0 or (unsat & orig).bit_count() <= 24):
+        if stats is not None:
+          stats['newton_calls'] += 1
+        w = newton(pos, neg, orig, n, known, vals, newton_steps, rows, occ)
+        if w is not None:
+          return w
+      if free.bit_count() <= leaf_vars:
+        if stats is not None:
+          stats['leaf_calls'] += 1
+        r = leaf(pos, neg, unsat & orig, free, n)
+        if r is not None:
+          return (vals & known) | r
+        if depth == 0:
+          return None
+        if MEMO:
+          memo_learn([(v, not b) for v, b in decs])  # decision nogood
+        if not LEARN:
+          return ("BJ", depth - 1)
+        learn([(v, not b) for v, b in decs])
+        conf[0] += 1
+        if conf[0] >= budget[0]:
+          budget[0] += budget[0] // 2 + 100
+          return ("BJ", 0)
+        return ("BJ", depth - 1)
+      sample = 0  # <=64 unsatisfied clauses stand in for the full mask
+      t = unsat & orig
+      for _ in range(64):
+        if not t:
+          break
+        sample |= t & -t
+        t &= t - 1
+      cand = free
+      if BRANCH_HOOK:
+        boost = BRANCH_HOOK(free, known, vals, unsat & orig, depth, ctx)
+        if boost:
+          cand = free & boost or free
+      elif sample:
+        # Only vars occurring in the sample clauses can score > 0, and
+        # every unsatisfied clause holds >= 1 free var, so cand never
+        # empties. Same winner, same tie-break (lowest index, strict >),
+        # but ~200 scored vars instead of every free var.
+        sv = 0
+        t = sample
+        while t:
+          lb = t & -t
+          for sv_v, _sgn in rows[lb.bit_length() - 1]:
+            sv |= 1 << sv_v
+          t &= t - 1
+        cand = free & sv
+      best, score = 0, -1
+      t = cand
+      while t:
+        lb = t & -t
+        v = lb.bit_length() - 1
+        s = ((pos[v] | neg[v]) & sample).bit_count()
+        if s > score:
+          best, score = lb, s
+        t &= t - 1
+      snap = st[:]
+      tlen = len(trail)
+      bv = best.bit_length() - 1
+      if DECIDE_HOOK:
+        DECIDE_HOOK(bv, depth)
+      for bval in ((phase[bv], not phase[bv]) if PHASE_SAVE else (True, False)):
+        trail.append(bv)
+        lvl[bv] = depth + 1
+        reason[bv] = -1
+        phase[bv] = bval
+        decs.append((bv, bval))
+        r = search(
+            known | best, (vals | best) if bval else (vals & ~best), st, depth + 1
+        )
+        decs.pop()
+        while len(trail) > tlen:  # unwind this child's assignments
+          u = trail.pop()
+          lvl[u] = reason[u] = -1
+        if isinstance(r, int):
+          return r
+        st[:] = snap
+        if r is None:
+          return None
+        if r[1] < depth:
+          return r  # backjump target is above this frame
+        if LEARN:
+          break  # re-propagate: the learned clause asserts at this level
+      # r[1] == depth without learning: this polarity's subtree is dead.
+      # Both polarities dead => the whole frame is dead; retreat one level.
+      return None if depth == 0 else ("BJ", depth - 1)
+
+  r = search(0, 0, [-1, 0, 0, 0, 0, 0, -1], 0)
+  while isinstance(r, tuple):  # learned unit clause: restart at the root
+    trail.clear()
+    decs.clear()
+    for v in range(n):
+      lvl[v] = reason[v] = -1
+    r = search(0, 0, [-1, 0, 0, 0, 0, 0, -1], 0)
+  return r
 
 
 def load_dimacs(path):

@@ -1,0 +1,378 @@
+# BENCHMARKS.md — the jacsat benchmark & synthetic-lab suite
+
+The solver is `jacsat.py` (pure Python 3, stdlib only). Everything else
+here is measurement: every design decision in the shipped solver was
+kept or killed by an A/B cell in this suite, and every script records
+its own verdict in its header. When two sources disagree, **the script
+headers win over this file, and a fresh measurement wins over both**.
+
+Quick start:
+
+```
+python demo.py                      # the one-minute tour (5 stations)
+python jacsat.py                    # zero-search Tseitin demo
+python jacsat.py some_instance.cnf  # solve a DIMACS file
+python bench_one.py mini 1          # single benchmark cell (see its -h)
+```
+
+
+## Repo map
+
+**Solver**
+- `jacsat.py` — the solver. GF(2) XOR recovery + one-shot basis
+  consolidation, bit-parallel BCP with cached counter planes, counting
+  (cutting-planes fragment), cost-gated Newton probe, DPLL + phase
+  saving, truth-table leaves. Read its module docstring first.
+  `solve()` takes an optional `stats` dict: nodes, max_depth,
+  newton_calls, leaf_calls (used by `synthetictest/blowup.py`).
+  `BRANCH_HOOK` (default None) lets an external voter restrict the
+  branch candidate set — guidance only, never affects the verdict;
+  the one voter built on it so far was killed by measurement
+  (see ab_circnewton.py).
+- `jacsat_cdcl.py` — abandoned CDCL fork; research artifact only.
+- `run_solver*.py`, `run_jacobian_solver*.py`, `solve_gf2_with_nullspace.py`
+  — the predecessor solver lineage (bench_one.py `old`/`v1`/`new`).
+
+**Instance libraries**
+- `calibrate.py` — rand3 (unplanted, alpha=4.26), tseitin, php;
+  `gen/pack/dimacs_cls` plus the jacsat/cadical/cms runner shims.
+- `sat_benchmarks.py` / `clausegenerator.py` — the mini-1..4
+  generators (tseitin, phase-transition 3-SAT, pigeonhole, factoring).
+- `ab_eqfold.py :: build()` — canonical builders for rand150,
+  factor15 f=0/f=1, ecdsa8, factor9b; reused by the demo and inline cells.
+
+**Harnesses (each header carries its measured verdict)**
+- `bench_one.py` — one (solver, benchmark) cell; the mini-1..4 gate.
+- `synthetictest/profile_nodes.py` — per-node cost decomposition:
+  cProfile self-time rolled into solver-phase buckets (planes / gf2 /
+  newton / leaf / setup) plus a bigint-op microbench at the instance's
+  clause-mask width. Drove the per-node optimization round below.
+- `synthetictest/rref_dims.py` — wraps rref/xor_basis to log caller,
+  dimensions and seconds per elimination call.
+- `synthetictest/dupcheck.py` — clause-set consolidation probe:
+  tautologies (pos[v] & neg[v]) and exact duplicates. VERDICT: both
+  ZERO on ecdsa b8/b12 and rand3 n100 — the encoders emit tight
+  clause sets; m-width is irreducible by dedup.
+- `ab_purejw.py` — branch-heuristic A/B. VERDICT: lost everywhere,
+  46x on rand150; heuristic removed.
+- `ab_extvar.py` — BVA extension-variable driver A/B. VERDICT:
+  negative, ext=0 everywhere; controls reproduced the blowup.py
+  baselines exactly (155/1249 nodes).
+- `synthetictest/quadcollapse.py` + `ab_quad.py` — encoder-driven
+  degree-2 closure (GF(2) RREF + quadratic gate-collapse fixed point).
+  VERDICT: halves the instance but the tree grows back — mixed, net
+  loss at b=12; kept as the nonlinear-core diagnostic. Requires
+  ecdsa_ladder's gate records (lin_rows/quads on the CNF object).
+- `synthetictest/circprobe.py` + `ab_circnewton.py` — circuit-level
+  branch voter on jacsat's BRANCH_HOOK: exact Boolean chain-rule
+  Jacobian of the encoder's gate DAG at the phase-extended point,
+  violated gates vote their sensitivity sets into the branch candidate
+  set. VERDICT: KILLED — sound and cheap (~14 ms/node) but
+  anti-informative: 155 -> 574 nodes (depth-gated) / 3603 (all depths)
+  at b8. Boolean-difference sensitivity != unit-propagation pressure.
+  Variant matrix: `synthetictest/circprobe_sweep.py`.
+- `ab_add.py` — redundant-ADDITION mode of the quad closure
+  (quadcollapse.augment): keep all original clauses, add the closure's
+  narrow derived facts (units / equivalences / weight-3 XOR cosets,
+  exact-deduped) as extra clauses. VERDICT: KILLED — node counts
+  IDENTICAL to control (155/155, 1249/1249), wall-clock 1.6-2.3x worse
+  from the larger clause set. Measurement behind it: jacsat's root
+  fixpoint already forces 2617/2628 (b8) and 4135/4145 (b12) of the
+  closure's constants, so the additions carry almost no new forcing;
+  the basis-invisible equivalences (75-83%) were dynamically
+  irrelevant to the tree.
+- `synthetictest/coremap.py` — passive search localization
+  (BRANCH_HOOK/DECIDE_HOOK probes; inertness asserted against the
+  155/1249 baselines). FINDINGS: the tree branches almost exclusively
+  on the primary unknowns at the nonlinear core's boundary — the
+  adder/carry fabric is resolved entirely by propagation (carry-wire
+  decisions: 6% at b8, 0% at b12). No key or nonce bit is root-forced;
+  search decides only the low half of the key (b8: bits 1-4; b12: bits
+  0-4) and mid-search propagation derives the rest. The churn center
+  at b12 is the nonce layer: 518/627 decisions (83%) are k-bits, ~11
+  re-decisions per nonce bit — even though at f=1.0 every nonce bit is
+  linearly determined by the key through the disclosed XS layer.
+  Deep-tree linear forcing is unit-scan only, so determined bits get
+  guessed instead of derived.
+- `synthetictest/classhook_sweep.py` — branch-candidate class
+  restriction (d/k/t primaries) via BRANCH_HOOK. VERDICT: KILLED —
+  the volume heuristic's interleaving is already optimal on this
+  family (see the verdict registry for the full matrix).
+- `synthetictest/b16_probe.py` — the b=16 cell standalone (past the
+  900 s sweep wall) with DECIDE_HOOK heartbeat. RESULT: 19,985 nodes,
+  1953 s, key recovered; growth base grows 1.68 -> 2.0/bit.
+- `synthetictest/cdcl_decompose.py` — WHY does CaDiCaL win at b16?
+  Simplification stages disabled selectively (options verified against
+  the bundled pysolvers binary; accum_stats conflict/decision counts
+  as the trajectory fingerprint). RESULT at b16/f=1.0: default = 48.0 s
+  / 65,148 conflicts; preprocess=0, inprocess=0, both off, and
+  gauss=0+xor=0 all produce the IDENTICAL 65,148-conflict trajectory
+  (pre/inprocessing and CaDiCaL's own GF(2) layer contribute NOTHING
+  here); elim=0 = 19.3 s / 24,638 conflicts (BVE actively HURTS on
+  this family — 2.6x fewer conflicts without it). CONCLUSION: the
+  differentiator is search-time machinery alone — 65k conflicts at
+  ~0.5 ms with learning + backjumping vs jacsat's 19,985 nodes at
+  ~98 ms. jacsat's tree is SMALLER than CaDiCaL-no-elim's conflict
+  count; it buys a 1.2-3.3x smaller tree at ~100-200x per-node cost.
+  The addressable gap is per-node cost, not anything importable.
+- `ab_linmode.py` — XOR-row representation A/B. VERDICT: consolidated
+  RREF basis shipped; union mode rejected.
+- `ab_memo.py` — nogood-cache A/B (jacsat MEMO / MEMO_FORCE flags;
+  veto-only and almost-match-forcing forms, both monotone: no clause
+  appending, no plane invalidation, no backjumping). VERDICT: mixed.
+  Veto-only NEVER fires (0 hits on rand3/b8/b12 — dead patterns don't
+  recur as completed assignments). Forcing halves the rand3-UNSAT tree
+  (7247 -> 3545 nodes, 877 forced, verdict sound) but costs 2.8x
+  wall-clock per node there; on ECDSA it is INERT (b8: 1 force, 153
+  nodes; b12: 0 forces, 1249 nodes — the cuts never almost-recur:
+  recurrence on this family lives at the gadget level and the fixpoint
+  already internalizes it). Ships OFF (MEMO=False, MEMO_FORCE=False).
+- `ab_learn.py`, `ab_backjump.py` — clause-learning investigations.
+  VERDICT: net loss on every family + the only wrong verdicts ever
+  produced; ships disabled (`LEARN=False`), untrusted.
+- `ab_eqfold.py` — equivalence folding. VERDICT: killed before
+  implementation by profiling (scan is ~2-5% of runtime).
+- `width2_diag.py` — width-2 share of the XOR basis per family.
+  ecdsa8: 23.8%; factor15: ~6%; factor9b: ~10%.
+- `scaling.py`, `scaling_sweep.py`, `plot_scaling.py` — the README
+  scaling-plot pipeline.
+- `cross_bench.py` — head-to-head vs the zizorobotics/pvsnp degree-4
+  GF(3) closure engine, each on the other's instances. VERDICT: see
+  the external-comparison block in Measured results (jacsat wins every
+  decidable cell by 3-5 orders of magnitude; their engine UNDECIDED on
+  php_5).
+- `pvsnp-github/` — vendored clone of github.com/zizorobotics/pvsnp
+  (Apache 2.0, Ziad Ramadan) for the cross-bench. Reference only.
+- `gemini-test/` — collaboration scratch from the Gemini side.
+
+## Measured results (shipped solver, this machine, single seed)
+
+**Scoreboard** (pre-campaign -> shipped):
+
+| instance | before | now | note |
+|---|---|---|---|
+| ecdsa8 f=1.0 | 96.0 s | 8.6 s | 11x; two profiling-driven campaigns |
+| factor15 f=1.0 | ~1.8 s | 0.137 s | 13x |
+| factor15 f=0 | 4.96 s | 5.36 s | within this family's drift band |
+| factor9b | 0.346 s | 0.105-0.12 s | ~3x |
+| rand150 (UNSAT) | 12.7 s | 11.4-14.6 s | noise band; unchanged |
+
+What changed: `solve_null` row-build by column transpose (O(#ones) not
+O(|act|*n)), exact delta-residual candidate scoring, flat-Jacobian
+guard, and `NEWTON_ACT_BUDGET = 512` — profiling showed ONE oversized
+root Newton probe eating ~80% of the ecdsa8 solve and failing; probes
+cheaper than the budget still earn (12.4 s with probes vs 15.4 s with
+probes disabled entirely). A fabricated-witness bug in the first delta
+scoring edit was caught by the 40/40 gate and fixed before shipping.
+
+**Per-node cost attack (2026-12-07)** — profile-driven, all four fixes
+exact-behavior (node parity 7247/155/1249 preserved to the node):
+
+Profile decomposition at b12 (`synthetictest/profile_nodes.py`, plus a
+timer-instrumented copy for the _propagate interior): counter planes
+49% (BCP unit walk 1485 clause-visits/node = 12.9 ms, planes_apply
+15.7 ms), one-time rref 35% (xor_basis consolidation + root
+linear_step), branch scoring 12% (2363 free vars scored/node),
+everything else <4%. Fixes shipped:
+
+1. Branch scoring restricted to vars occurring in the <=64-clause
+   unsat sample (via the rows adjacency) — a var outside the sample
+   scores 0 by construction; same winner, same tie-break. 2363 -> ~200
+   scored vars/node; search self-time 14.0 s -> 1.6 s at b12.
+2. Incremental lazy basis scan: st[6] = known-mask at last scan; visit
+   only rows holding a var assigned since then (transposed col index).
+   Sound: a row's free support shrinks only when one of its vars is
+   assigned. PARTIAL WIN only: the consolidated basis is dense, so the
+   touched-set is ~half of all rows — saved ~2.7 s of the ~6 s lazy
+   scan budget at b12, not the hoped-for 90%.
+3. planes_apply takes precomputed occ = pos|neg and skips vars with
+   lit == 0 (exact: they contribute nothing to any count).
+4. rref fused single pass: pivot search, holder collection and the
+   next liveness mask in one sweep (was three passes); identical
+   pivots, identical XORs, identical output basis. rref 1.7x
+   (9.8 -> 5.8 s at b8).
+
+Result: b8 12.4 -> 8.6 s wall (55.1 ms/node), b12 103.7 -> 79.6 s
+(63.8 ms/node), rand3 n100 1.45x, demo 23.9 -> 17.2 s. Remaining b12
+wall: one-time rref ~30% (pure-Python elimination is near its floor;
+a bit-packed numpy rref would be 50-100x but breaks the pure-bigint
+identity — deferred by design), BCP unit walk ~16%, planes_apply ~24%.
+(The timer-instrumented copy used for the interior split was deleted
+after use — a stale solver copy is a divergence hazard; recreate by
+copying jacsat.py and wrapping sections in perf_counter accumulators.)
+
+**ECDSA ladder** (d_match = exact planted key recovered):
+
+jacsat:
+
+| b | f=0.0 | f=0.5 | f=1.0 |
+|---|---|---|---|
+| 8 | 11.3 s, -- | 26.8 s, YES | 8.6 s, YES |
+| 12 | 210.4 s, -- | TIMEOUT(900s) | 79.6 s, YES |
+| 16 | -- | -- | 1953 s, YES (19,985 nodes — see below) |
+
+CaDiCaL (reference):
+
+| b | f=0.0 | f=0.5 | f=1.0 |
+|---|---|---|---|
+| 8 | 0.23 s, -- | 0.51 s, YES | 0.18 s, YES |
+| 12 | 0.75 s, -- | 1.55 s, YES | 1.38 s, YES |
+| 16 | 8.9 s, -- | 868.2 s, YES | 28.4 s, YES |
+| 20 | 120.7 s, -- | TIMEOUT | 542.3 s, YES |
+| 24 | TIMEOUT | -- | -- |
+
+(`--` = cell not run; d_match=False at f=0 is EXPECTED: the control is
+underdetermined, any nullspace member satisfies it.)
+
+b=16 detail (`synthetictest/b16_probe.py`, past the 900 s sweep wall):
+18,871 vars / 58,492 clauses, 19,985 nodes / 9,997 branch points,
+max_depth=16, 98 ms/node, key recovered. Node-growth ratios per 4
+bits: x8.06 (b8->b12), x16.0 (b12->b16) — the effective exponential
+base GROWS (1.68 -> 2.0 per bit), so no constant-base exponential
+fits: the family is super-exponential in this regime. Per-node cost
+stays ~flat (86/85/98 ms), confirming the wall is node count alone.
+Extrapolation puts b=20 at ~300k+ nodes (8h+): jacsat's practical
+ladder ends at b=16 absent a node-killing breakthrough.
+
+Walls: jacsat b=16 (beyond the 900 s sweep budget; 1953 s standalone),
+CaDiCaL ~b=20-24. CaDiCaL's per-cell times are chaotic (8.9 / 868 /
+28.4 s at b=16 across f) — single-seed CDCL on SAT instances; treat
+cells as indicative, not monotone. The b=256 endpoint is ~2.7M vars /
+~9.9M clauses — buildable, exponentially out of reach for every solver
+on a full-mixing bug.
+
+Findings:
+- The blowup is NODES, not per-node cost. 155 -> ~1250 nodes from b=8
+  to b=12 (~8x over 4 bits, ~1.7x per added bit; single interval, so
+  indicative) while ms/node FALLS (90 -> 74). Time(b) = nodes(b) x
+  ms/node, and only nodes(b) grows exponentially.
+- The tree is wide and shallow: max_depth grows ~1 per bit (9 -> 12)
+  while nodes grow ~8x. Propagation on adder-chain CNF stays weak
+  until most d bits are set (carries are nonlocal), so DPLL guesses
+  near the root and fans out. Extrapolating (~1.7x nodes/bit, ~50-90
+  ms/node) puts b=16 at roughly 10-12k nodes / the full 900 s cell —
+  exactly the measured timeout.
+- newton=1 and leaf=0 in every cell: the Jacobian probe fires once at
+  the root and is budget-refused at depth, and the truth-table leaf
+  never triggers.
+- Per-node cost is flat-to-falling despite ~2x clause growth (ts is
+  cheaper per node than xs at equal b: fewer vars/clauses -> cheaper
+  bigint masks). Clause-side consolidation attacks the constant
+  factor, not the exponent. The only known techniques that cut node
+  explosion are conflict-driven pruning (learning) — measured a net
+  loss on jacsat's home families, but adder-chain ECDSA is precisely
+  the family where that trade may reverse. Untested here, kept off.
+
+**External comparison: zizorobotics/pvsnp (UACD — degree-4 GF(3)
+closure + greedy conditioning, a public P=NP claim)** — Apache-2.0
+clone vendored at `pvsnp-github/` for reference (their repo, not ours;
+do not commit as own work). Cross-bench via `cross_bench.py`, this
+machine, both solvers single-threaded pure Python:
+
+| cell | jacsat | pvsnp engine |
+|---|---|---|
+| their 100v/400c challenge (SAT) | 0.47 s, witness verified | 1622.6 s + 56.2 GB (their log; optimized unreleased build) |
+| rand3 20v (SAT) | ~0.001 s | 2.45 s (27 probes) |
+| tseitin 8/12/16/24 (UNSAT) | 0.0001-0.0006 s | 0.27 / 1.19 / 2.16 / 69.5 s |
+| php_4 (UNSAT) | 0.0002 s | 0.28 s |
+| php_5 (UNSAT, 20 vars) | 0.0003 s | UNDECIDED — degree-4 closure cannot refute |
+
+Their published challenge witness re-verified VALID with their own
+checker. The php_5 UNDECIDED is Razborov's polynomial-calculus degree
+lower bound made concrete at 20 variables; Tseitin cost grows ~30x per
+12 vertices (Grigoriev linear-degree bound biting). Their reference
+encoder rejects clauses wider than 4 (degree budget). Their Lean
+proofs cover soundness + polynomial fuel bounds, NOT fixed-degree
+completeness: the Hajos completeness theorem is degree 3+k with k =
+fold depth (unbounded), so the P=NP claim does not follow from the
+verified artifacts. Suite scale: <=25 variables / <=16 vertices per
+instance, 4,825 instances, good hygiene (independent ground truth,
+hash-verified unchanged solver, witness double-checks).
+
+**Extension variables / BVA driver (ab_extvar.py) — NEGATIVE.**
+Greedy t=(la OR lb) introduction scored by bitmask pair co-occurrence
+(gain = co-occurrences - 3 definition clauses). Result: ext=0 on EVERY
+cell — the pair-gain driver found nothing to name. rand3 UNSAT curve
+(n=60..150): node counts identical with/without (357 / 1107 / 7247 /
+17679 / 116155 — exponential growth on the resolution-hard family
+confirmed either way). ECDSA controls reproduced the blowup.py
+baseline EXACTLY (155 nodes @ b=8, 1249 @ b=12 — determinism
+self-check passed), BVA unchanged. Diagnosis: random 3-SAT pairs
+co-occur ~2-3 times (gain < 1), and Tseitin gate CNFs introduce fresh
+variables per gate, so no literal pair co-occurs 4+ times either.
+Circuit structure is invisible to pair-co-occurrence scoring; a
+semantic driver would be needed (propagation/gate-motif guided), which
+is open research, not a known technique.
+
+**Quad-collapse preprocessing (quadcollapse.py, ab_quad.py) — MIXED,
+net loss at scale.** Encoder-driven degree-2 closure (Gemini's
+pipeline, built on gate records the encoder already had): global GF(2)
+RREF + quadratic gate-collapse fixed point. It does exactly what it
+claims algebraically — b=8: 2178/3276 gates collapse, 32 merges, 2628
+constants, vars 6572->3203, clauses 20039->9762, in 0.08 s; b=12:
+3610/6264 collapse, vars 12381->6850, in 0.13 s. But the search tree
+GROWS: nodes 155->282 at b=8 (net 1.7x FASTER on time, 6.6 s vs
+11.4 s), nodes 1249->2875 at b=12 (net 1.33x SLOWER, 122 s vs 92 s).
+Instance reduction != tree reduction: the rewrite eliminates exactly
+the gate variables whose creation order gave DPLL a good branching
+order. The node penalty grows with b (1.8x -> 2.3x), so it loses at
+scale. KEPT as the nonlinear-core diagnostic (core fraction grows
+32%->42% from b=8 to b=12 — the wall made visible); NOT kept as a
+preprocessor in this substitution form. Side finding: a pure variable
+relabeling swings node count +-12% on identical formulas (rand3 n100:
+7247 vs 8119) — jacsat's branch ordering is order-sensitive;
+simplify() therefore relabels in original variable order, and the
+rand3 no-op control matches exactly (7247 = 7247).
+
+## Verdict registry (kept / killed by measurement)
+
+- KEPT: XOR basis consolidation; stateful counter planes; phase
+  saving; delta-residual scoring; column-transpose `solve_null`;
+  flat-Jacobian guard; NEWTON_ACT_BUDGET=512; HNP lattice stitch
+  (Z-linear small-nonce relations; feasibility staircase measured);
+  solve() stats hook (nodes/depth/newton/leaf counters);
+  sample-occurrence branch scoring (exact same winner, ~12x fewer
+  scored vars/node); incremental lazy basis scan via the transposed
+  col index (st[6]; partial win — consolidated-basis density blunts
+  it); occ-precomputed planes_apply with lit==0 skip; fused-pass rref
+  (1.7x, identical output basis).
+- KILLED: clause learning (net loss + wrong verdicts); backjumping
+  (same); PURE_JW branching (lost everywhere, 46x on rand150);
+  union XOR rows (slower, no benefit); equivalence folding (profiled:
+  nothing to win); exact k-plane transposed forcing (slower);
+  triangular windowing (proved underdetermined, 2^w per window);
+  the "triangular map is an easier wall" hypothesis (A/B: no map
+  effect); BVA pair-gain extension driver (ext=0 on every family:
+  nothing co-occurs often enough to name); quad-collapse as a
+  SUBSTITUTION preprocessor (instance halves, tree grows back 1.8-2.3x
+  — net loss at b=12; kept as the nonlinear-core diagnostic only);
+  circuit-Jacobian branch voting (sound, cheap, and actively harmful:
+  phase-extended gate violations are phantom signal — post-fixpoint,
+  only placeholder phase bits are "violated"; sensitivity-ranked vars
+  have near-zero propagation pressure; 155 -> 574/3603 nodes at b8);
+  redundant addition of closure facts (node-IDENTICAL at b8 and b12:
+  155/155, 1249/1249 — jacsat's root fixpoint already forces
+  99.6-99.8% of the closure's constants, so the extra clauses are pure
+  overhead; 1.6-2.3x slower); static linear-leverage branching (dead on
+  arrival: RREF consolidation makes every primary unknown a pivot —
+  lev==1 for ALL d/k/t bits, no separation to exploit);
+  branch-candidate class restriction (synthetictest/classhook_sweep.py:
+  d-only = 152/2716 nodes at b8/b12 — wash then 2.2x worse; k-only =
+  >20x explosion at b8; dk-only = node-identical at b12, i.e. the
+  volume heuristic never leaves d+k anyway). CONCLUSION: on this
+  family the branch heuristic is not the bottleneck — the tree IS
+  focused guessing on the primary unknowns, and the k-bit churn is
+  intrinsic to the instance, not heuristic waste; nogood caching
+  (ab_memo.py — veto-only: 0 hits on rand3/b8/b12: dead patterns
+  never recur as completed assignments; almost-match forcing: halves
+  the rand3-UNSAT tree 7247 -> 3545 nodes at 2.8x per-node cost, and
+  is INERT on ECDSA — b8: 1 force / 153 nodes, b12: 0 forces / 1249
+  nodes; recurrence on that family lives at gadget level, already
+  internalized by the fixpoint; ships MEMO=False, MEMO_FORCE=False);
+  clause-set consolidation via mask ANDs (synthetictest/dupcheck.py:
+  0 tautologies pos[v]&neg[v], 0 exact duplicates on ecdsa b8/b12 and
+  rand3 — the encoders emit tight clause sets; m-width irreducible);
+  support-mask unit walk (sup[c] per-clause var masks: interleaved
+  A/B at b8 min 9.85s vs 9.75s — WASH: one AND on a cold ~800B mask
+  per unit clause vs ~2.5 shifts on the hot known int; reverted).
+
