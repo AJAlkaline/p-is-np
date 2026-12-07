@@ -337,7 +337,7 @@ def linear_step(masks, rhs_bits, known, vals, n):
   return fk, fv
 
 
-def _propagate(pos, neg, all_c, n, lin, occ, known, vals, st, rows, root, wide=0, ctx=None):
+def _propagate(pos, neg, all_c, n, lin, occ, known, vals, st, rows, root, wide=0, ctx=None, pb=None):
   """Stateful fixpoint of bit-parallel BCP and GF(2) linear forcing.
   st = [sat, c0, c1, ovf, known, vals, lin_seen] caches the counter
   planes across search nodes (st[0] < 0 => cold start): a node pays
@@ -547,6 +547,17 @@ def _propagate(pos, neg, all_c, n, lin, occ, known, vals, st, rows, root, wide=0
             if ctx is not None:
               ctx['reason'][un.bit_length() - 1] = -2  # no clausal reason
           t &= t - 1
+      if new_k == 0 and pb is not None:
+        # stalled even after linear forcing: pseudo-Boolean plugin
+        # (integer column reasoning BCP cannot see through carries)
+        pres = pb(known, vals)
+        if pres is None:
+          if ctx is not None:
+            ctx['confl'][0] = -3  # PB contradiction: no single clause
+          return None
+        new_k, new_v = pres
+        if new_k & known:
+          return None  # plugin re-forced a known var: caller bug, stop
       if new_k == 0:
         st[0], st[1], st[2], st[3], st[4], st[5] = sat, c0, c1, ovf, known, vals
         return known, vals, unsat
@@ -595,15 +606,17 @@ def build_rows(pos, neg, m):
   return rows, wide
 
 
-def propagate(pos, neg, all_c, n, eqs, known, vals):
+def propagate(pos, neg, all_c, n, eqs, known, vals, pb=None):
   """One-shot fixpoint (stateless wrapper kept for callers that verify
-  encodings by planting assignments). Returns (known, vals, unsat)."""
+  encodings by planting assignments). Returns (known, vals, unsat).
+  pb: optional pseudo-Boolean plugin — callable(known, vals) returning
+  (forced_known, forced_vals) or None on PB-level contradiction."""
   lin = xor_basis(eqs, n)
   if lin is None:
     return None
   rows, wide = build_rows(pos, neg, all_c.bit_count())
   occ = [p | g for p, g in zip(pos, neg)]
-  return _propagate(pos, neg, all_c, n, lin, occ, known, vals, [-1, 0, 0, 0, 0, 0, -1], rows, False, wide)
+  return _propagate(pos, neg, all_c, n, lin, occ, known, vals, [-1, 0, 0, 0, 0, 0, -1], rows, False, wide, pb=pb)
 
 
 def solve_null(J, y, n):
@@ -861,7 +874,7 @@ _anf_lift = None        # lazily imported module handle (see solve())
 
 
 def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
-          use_xor=True):
+          use_xor=True, pb=None):
   """Full pipeline: XOR recovery -> one-shot Gauss-Jordan consolidation
   of the linear system -> BCP + lazy basis-row scan on every stall ->
   Newton probe -> DPLL search -> truth-table leaves.
@@ -877,7 +890,10 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
   only wrong verdicts this solver has ever returned.
 
   stats: optional dict; when given, filled with {nodes, max_depth,
-  newton_calls, leaf_calls} — pure instrumentation, no behavior change."""
+  newton_calls, leaf_calls} — pure instrumentation, no behavior change.
+  pb: optional pseudo-Boolean propagation plugin (see propagate()); runs
+  only when BCP and linear forcing both stall. None = default path,
+  byte-identical behavior."""
   import sys
 
   global _anf_lift
@@ -1014,6 +1030,7 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
       out = _propagate(
           pos, neg, ac[0], n, lin, occ, known, vals, st,
           rows if USE_ROWS else None, depth < LIN_DEPTH, wide_m[0], ctx,
+          pb,
       )
       if out is None:
         if depth == 0:

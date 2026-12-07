@@ -88,6 +88,17 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   closure's constants, so the additions carry almost no new forcing;
   the basis-invisible equivalences (75-83%) were dynamically
   irrelevant to the tree.
+- `synthetictest/pb_factor.py` — pseudo-Boolean column lifting on
+  factoring circuits (Gemini's adder-lifting direction, tested on its
+  best family: exact equality, no modular wrap). Plugin does residual
+  bounds + lowest-unresolved-column parity via the jacsat pb hook.
+  VERDICT: WASH — 0-3% node reduction across 7 cells (the one 6.7x
+  cell was exposed as seed luck by a 5-semiprime distribution check);
+  forced=0 everywhere (the unit-forcing story never fires: the lowest
+  unresolved column always has >= 2 free products). The pb hook itself
+  is KEPT as opt-in infrastructure. Side observation: baseline nodes at
+  fixed width span 146x across N — per-instance carry structure
+  dominates, so single-cell wins mean nothing on this family.
 - `synthetictest/pubkey_union.py` — the full-verifier circuit experiment
   (Q=dG in Jacobian coordinates + the signature equations over shared
   d-bits). VERDICT: KILLED by the representation wall before any solve
@@ -460,5 +471,15 @@ rand3 no-op control matches exactly (7247 = 7247).
   not already complete — LIN_DEPTH measurements say it is);
   fat-circuit union cells (pubkey_union.py: column-bigint memory is
   O(n x m/64) — 24.91 GB at b=7/793k clauses, pack() swaps; lean
-  encodings only).
+  encodings only). REVISIT PLANNED (user direction): hybrid storage —
+  sparse clause lists as truth, bigint columns materialized on the fly
+  for the hot fixpoint window; pays per-materialization overhead to
+  break the n x m wall and reopen the union cells at b >= 7;
+  pseudo-Boolean column lifting on factoring (pb_factor.py: residual
+  bounds + lowest-column parity via the new pb hook — WASH, 0-3%
+  nodes across 7 cells, forced=0 everywhere; the one 6.7x cell was
+  seed luck, exposed by a 5-semiprime distribution check; baseline
+  nodes at fixed width span 146x across N so single cells are
+  meaningless on this family; the pb hook is KEPT as opt-in
+  infrastructure).
 
