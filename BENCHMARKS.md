@@ -157,12 +157,17 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   cross-width substructure to exploit — see "Scale invariance".
 - `synthetictest/prefix_refute.py` — wrong high-prefix refutation cost:
   plant a COMPLETE wrong top half of d (true bits flipped) and count
-  the subtree. RESULT: wrong prefixes die fast — 33 nodes (0.21x the
-  b8 tree), 127 (0.10x at b12), and the literal b8 key planted into
-  b16's top 8 bits refutes in 511 (0.03x of 19,985). Complement of
-  carryfirst: ONE wrong high guess survives deep, but a whole wrong
-  prefix over-determines the mod-n quotient and collapses. See "Wrong
-  prefixes die fast".
+  the subtree. RESULT: 33 nodes (0.21x the b8 tree), 127 (0.10x at
+  b12), and the literal b8 key planted into b16's top 8 bits refutes
+  in 511 (0.03x of 19,985). "Cheap" is relative — see prefix_cliff.
+- `synthetictest/prefix_cliff.py` — the refutation ladder: cost of
+  discovering the k-th high guess was wrong (true top k-1 planted,
+  bit b-k flipped, rest free). RESULT: EXACTLY 2^(b-k+1)-1 nodes — the
+  complete residual tree, zero pruning (b8: 255/127/63/33; b12:
+  4095/2047/1023/511/255/127, k=6 matching prefix_refute exactly).
+  Sequential pruning sums to ~2^(b+1) = ~6.5x native at any width;
+  kills the "guess high bits one at a time" strategy. See "The
+  refutation ladder".
 - `synthetictest/derivprof.py` — decided-vs-derived attribution per key
   bit (hook probes; inertness asserted 155/1249). FINDING: a clean
   LSB->MSB cascade — at b12 exactly d0-d4 are DECIDED (first-known
@@ -404,14 +409,37 @@ complement of carryfirst: plant a COMPLETE wrong top half of d (true
 bits flipped) and count the refutation subtree. b8: 33 nodes (0.21x
 the full 155-node tree); b12: 127 (0.10x of 1249); cross-width — the
 literal b8 key planted into b16's top 8 bits: 511 nodes (0.03x of
-19,985). A complete wrong high assignment over-determines the mod-n
-quotient and collapses almost immediately, while a SINGLE wrong high
-guess survives deep (carryfirst). Synthesis: fixing high bits — right
-OR wrong — always collapses the tree; the family's entire hardness is
-not knowing WHICH fixed half is true. This answers the "plant the b8
-key into b16's top bits" question directly: a wrong cross-width plant
-is cheap to falsify (511 nodes), but there are 2^(b/2) candidate
-prefixes to falsify, so the entropy sweep of the tree law stands.
+19,985). But "cheap" is relative: the refutation simply exhausts the
+residual tree over the free low half (127 = 2^7-1 at b12 — see the
+refutation ladder), and there are 2^(b/2) candidate prefixes, so
+prefix enumeration sums to ~6.5x native. Synthesis: fixing high bits —
+right OR wrong — always collapses the tree; the family's entire
+hardness is not knowing WHICH fixed half is true. This answers the
+"plant the b8 key into b16's top bits" question directly: a wrong
+cross-width plant is cheap to falsify (511 nodes), but
+cheap-per-hypothesis x exponential hypothesis count is the native
+sweep in disguise.
+
+**The refutation ladder (prefix_cliff.py, 2026-12-07).** Why not guess
+the top bits ONE AT A TIME and prune each wrong guess as it lands,
+reducing 2^b to 2^(b/2)? Measured: planting the true top k-1 bits plus
+the k-th bit WRONG (the k-th guess of a high-first strategy, all lower
+bits free) refutes in EXACTLY 2^(b-k+1)-1 nodes — the complete
+residual binary tree over the free bits below, zero pruning. b8:
+255/127/63/33 at k=1..4; b12: 4095/2047/1023/511/255/127 at k=1..6
+(the k=6 cell matches prefix_refute's independent complete-prefix
+measurement exactly; b8's k=4 deviates by 2 from formula at the
+bottom rung). The solve, by contrast, costs 0.305x2^b because the
+right path exits at the SAT leaf — a wrong guess never exits early.
+Wrong guesses pay full fare; the right guess pays ~30%. The sequential
+total is a geometric series ~2^(b+1), i.e. ~6.5x the native solve at
+any width (b12 measured: 8081 vs 1249 = 6.47x; b8: 490 vs 155 = 3.2x,
+or 6.3x against b8's tree-law value 78 — the known upward anomaly
+again), matching carryfirst's 5.5x d-high-first penalty — the two
+experiments are the same mechanism. There is no cliff where refutation
+suddenly gets cheap: the "cheap" complete-prefix refutation is just
+the ladder's last rung, and the ladder's first rung (2^b-1 nodes at
+k=1) already exceeds the whole native tree.
 
 **The LSB->MSB cascade (derivprof.py, 2026-12-07).** Decided-vs-derived
 attribution per key bit (inertness asserted: 155/1249 exact). At b12
@@ -627,11 +655,14 @@ rand3 no-op control matches exactly (7247 = 7247).
   median key coefficient injects at bit 0 so no low cone exists, and
   the residual after a true half-plant is one connected component
   LARGER than the whole smaller rung — no substructure to cancel
-  into); wrong-prefix asymmetry as a solving shortcut (prefix_refute.py:
-  a COMPLETE wrong top-half of d refutes in 33/127 nodes = 0.21x/0.10x
-  of the full tree at b8/b12, and the literal b8 key planted in b16's
-  top bits refutes in 511 = 0.03x — each wrong hypothesis is cheap to
-  kill, but there are 2^(b/2) of them, so the entropy sweep stands);
+  into); sequential high-bit pruning and wrong-prefix shortcuts
+  (prefix_refute.py + prefix_cliff.py: a wrong k-th high guess with f
+  free bits below refutes in EXACTLY 2^(f+1)-1 nodes — the complete
+  residual tree, zero pruning; the ladder 255/127/63/33 at b8,
+  4095/2047/1023/511/255/127 at b12 sums to ~2^(b+1) = ~6.5x the
+  native 0.305x2^b solve at any width, matching carryfirst's 5.5x;
+  the right guess exits at the SAT leaf, a wrong guess never exits
+  early — that asymmetry IS the search cost);
   GF(2)-lift incompleteness hypotheses (skeleton_check.py: no gap —
   recovered-basis rank equals emitted-row rank EXACTLY at b8 and b12,
   union adds nothing; the lift captures 100% of the linear skeleton
