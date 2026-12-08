@@ -179,6 +179,19 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   Sequential pruning sums to ~2^(b+1) = ~6.5x native at any width;
   kills the "guess high bits one at a time" strategy. See "The
   refutation ladder".
+- `synthetictest/dwindow.py` — the residual window: plant all but w
+  bits of d as true constants, solve only the window, both directions
+  (low w free / high w free). RESULT at w=4: b8 = 12 nodes (low) /
+  15 (high), b16 = 8 nodes (low) / 9 (high), key verified, wall
+  dominated by setup; leaf on/off irrelevant (thousands of gate vars
+  stay free, so the <=16-var leaf never engages at the window). The
+  last-4-bits problem is nearly FREE once the other 12 are known —
+  and direction-symmetric: the LSB->MSB cascade asymmetry vanishes
+  under a plant, because the cascade is an artifact of joint
+  uncertainty, not of position. Complements the refutation ladder:
+  a CORRECT plant collapses the tree to O(1); a WRONG one costs the
+  complete 2^(k+1)-1 subtree. The full ledger: finding the prefix is
+  the whole problem; everything after is verification.
 - `synthetictest/lowcliff.py` — the mirror: d-LOW ladder + nonce-prefix
   probes. RESULT: position-invariant — b12 low ladder is
   4095/2047/1023/511/255/127 = the high ladder rung-for-rung; no cheap
