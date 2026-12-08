@@ -38,6 +38,17 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   the one voter built on it so far was killed by measurement
   (see ab_circnewton.py).
 - `jacsat_cdcl.py` — abandoned CDCL fork; research artifact only.
+- `jacsat_cuda.py` — CUDA port of the propagation core (CuPy
+  RawKernel; sat + counter planes + known/vals as uint64 word arrays on
+  device, BCP fixpoint as word-parallel kernels, one sync per round).
+  Host keeps the GF(2) basis scan, linear_step, Newton, leaf and all
+  branching via jacsat itself. Drop-in `solve()` with EXACT node
+  parity (BCP fixpoints are confluent; LEARN off makes the conflict id
+  irrelevant to tree shape). Instances under 4096 clauses auto-delegate
+  to the CPU path (launch-latency bound there); `force_gpu=True`
+  overrides. Requires the cupy-enabled Python
+  (`C:\Users\AJAlk\miniconda3\python.exe`, cupy-cuda11x); tested on a
+  GTX 980 (CC 5.2). See "CUDA propagation core" in Measured results.
 - `run_solver*.py`, `run_jacobian_solver*.py`, `solve_gf2_with_nullspace.py`
   — the predecessor solver lineage (bench_one.py `old`/`v1`/`new`).
 
@@ -232,6 +243,11 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
 - `synthetictest/b16_probe.py` — the b=16 cell standalone (past the
   900 s sweep wall) with DECIDE_HOOK heartbeat. RESULT: 19,985 nodes,
   1953 s, key recovered; growth base grows 1.68 -> 2.0/bit.
+- `synthetictest/cuda_parity.py` — the jacsat_cuda parity gate + speed
+  table: CPU vs GPU nodes/verdict/witness on rand3 n100 s0 (7247),
+  ecdsa b8 (155), b12 (1249), and GPU-only b16 (19,985) via argv.
+  Forces the GPU path at small widths (force_gpu) precisely so the
+  parity contract is exercised below the auto-delegation threshold.
 - `synthetictest/cdcl_decompose.py` — WHY does CaDiCaL win at b16?
   Simplification stages disabled selectively (options verified against
   the bundled pysolvers binary; accum_stats conflict/decision counts
@@ -773,6 +789,40 @@ relabeling swings node count +-12% on identical formulas (rand3 n100:
 simplify() therefore relabels in original variable order, and the
 rand3 no-op control matches exactly (7247 = 7247).
 
+**CUDA propagation core (jacsat_cuda.py, 2026-12-07) — SHIPPED, exact
+parity, wins from b12 up.** The CPU per-node cost lives in _propagate's
+Python-bigint plane math (memory-bandwidth C loops with us-scale
+interpreter overhead per op — ~98 ms/node at b16). The CUDA port keeps
+sat + the counter planes c0/c1/ovf + known/vals as uint64 word arrays
+on device and runs the BCP fixpoint as staged word-parallel kernels:
+one round = 5 launches in a single stream + ONE sync (status -> wide ->
+extract -> force-check -> apply; extract/apply are unconditional
+no-ops on empty masks, and a conflicted round's apply writes are
+discarded by the caller's snapshot restore). Host keeps the GF(2) lazy
+basis scan, root linear_step, Newton, leaf, branch scoring and CHB —
+reused from jacsat. PARITY: BCP fixpoints are confluent and with LEARN
+off the conflict clause id cannot affect tree shape, so the tree is
+bit-identical — verified: rand3 n100 s0 7247 = 7247, b8 155 = 155,
+b12 1249 = 1249 (nodes, verdict, witness all equal), b16 GPU-only
+19,985 = the known CPU count, key recovered. SPEED (GTX 980, CC 5.2,
+cupy-cuda11x; v1 multi-sync -> one-sync pipeline):
+
+| cell | CPU | GPU v1 | GPU one-sync | speedup |
+|---|---|---|---|---|
+| rand3 n100 (m=426) | 0.83-1.0 s | 45.3 s | 18.8-21.1 s | 0.04-0.05x |
+| ecdsa b8 | 4.2-4.5 s | 9.9 s | 5.6-6.3 s | 0.67-0.80x |
+| ecdsa b12 | 54.5-56.2 s | 64.2 s | 37.5-40.5 s | 1.4x |
+| ecdsa b16 | ~1953 s | — | 731.8 s | 2.7x |
+
+The win scales with clause-mask width (W = m/64 words per plane):
+small instances are launch-latency bound (rand3's 7-word planes never
+amortize one ~66 us sync), so solve() auto-delegates <4096-clause
+instances to the CPU path. The per-round floor is one sync; single-
+instance DPLL is a sequential dependency chain, so the headroom left
+on this GPU is batch-instance parallelism (many instances concurrently,
+one block each), not more single-tree fusion. LEARN/MEMO/LOOKAHEAD are
+not ported (off by default; documented in the module header).
+
 ## Verdict registry (kept / killed by measurement)
 
 - KEPT: XOR basis consolidation; stateful counter planes; phase
@@ -800,7 +850,9 @@ rand3 no-op control matches exactly (7247 = 7247).
   identity; fixes the lazy cold-build desync the union wall cell
   exposed: 608 dup literals in the pubkey circuit stalled the fixpoint;
   minimal repro verified both directions, gate re-run green;
-  dupscan.py keeps the family census honest);
+  dupscan.py keeps the family census honest); CUDA propagation core
+  (jacsat_cuda.py: exact tree parity, 1.4x at b12, 2.7x at b16 on a
+  GTX 980; auto-delegates <4096-clause instances to the CPU path);
 - KILLED: clause learning (net loss + wrong verdicts); backjumping
   (same); PURE_JW branching (lost everywhere, 46x on rand150);
   union XOR rows (slower, no benefit); equivalence folding (profiled:
