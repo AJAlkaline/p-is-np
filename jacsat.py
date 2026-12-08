@@ -848,6 +848,25 @@ PHASE_SAVE = True  # False: decisions always try True first (pre-v3 polarity)
 # 1 = root only (shipped behavior). >1 is an experiment made affordable
 # by the numpy rref; strictly more forcing per node, strictly more cost.
 LIN_DEPTH = 1
+# CHB-lite: conflict-history branching WITHOUT learning (learning-free
+# activity scoring, the CDCL branch heuristic stripped of the clause
+# database). On every conflict, bump act[v] for the conflict clause's
+# vars (or the decision stack for GF(2)/leaf contradictions); halve all
+# activities every CHB_DECAY conflicts; branch on max activity over the
+# sample candidate set instead of max volume. No learned clauses, no
+# backjump protocol, no plane invalidation: monotone by construction.
+# Ships OFF (default path byte-identical).
+CHB = False
+CHB_DECAY = 256
+# LOOKAHEAD: failed-literal probing (march-style), one deduction level
+# deeper than the fixpoint. At depth < LOOKAHEAD_DEPTH, probe both
+# polarities of the top-LOOKAHEAD_K volume candidates with warm-clone
+# propagates (delta = one bit, so probes are cheap): a polarity that
+# conflicts proves the opposite value — forced like a unit, then
+# re-propagate; both dead = conflict at this node. Survivors are ranked
+# by the product of known-bit gains (march diff). Ships OFF (0).
+LOOKAHEAD_DEPTH = 0
+LOOKAHEAD_K = 32
 # PURE_JW branch heuristic: measured and REMOVED — lost on every family
 # (46x on rand150 UNSAT), volume scoring with phase saving stays.
 # Clause learning: shelved. Measured a net loss on every family (storms on
@@ -938,7 +957,8 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
   if stats is not None:
     stats.update(nodes=0, max_depth=0, newton_calls=0, leaf_calls=0,
                  lift_calls=0, lift_forced=0, lift_unsat=0,
-                 memo_learned=0, memo_hits=0, memo_forced=0)
+                 memo_learned=0, memo_hits=0, memo_forced=0,
+                 look_probes=0, look_forced=0, look_dead=0)
   if isinstance(pos, list):  # never mutate inputs (lazy stores are
     pos, neg = pos[:], neg[:]  # read-only by construction anyway)
   lin = (xor_basis(recover_xors(pos, neg, all_c.bit_count()), n)
@@ -960,6 +980,17 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
   trail, lvl, reason, confl, cur = [], [-1] * n, [-1] * n, [-1], [0]
   decs = []
   phase = [True] * n  # last assigned polarity per variable (phase saving)
+  act = [0.0] * n   # CHB activity: conflict participation, no learning
+  chb_n = [0]       # bumps since solve start (drives the decay schedule)
+
+  def chb_bump(vs):
+    chb_n[0] += 1
+    for v in vs:
+      act[v] += 1.0
+    if chb_n[0] % CHB_DECAY == 0:
+      for i in range(n):
+        act[i] *= 0.5
+
   ctx = {'trail': trail, 'lvl': lvl, 'reason': reason, 'level': cur,
          'confl': confl, 'phase': phase}
   conf = [0]  # conflicts since solve start; geometric restart budget
@@ -1077,6 +1108,11 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
           else:  # GF(2) contradiction: no conflict clause — decision nogood
             mc = [(v, not b) for v, b in decs]
           memo_learn(mc)
+        if CHB:  # conflict participation: clause vars, else the decisions
+          if confl[0] >= 0:
+            chb_bump([v for v, _sgn in rows[confl[0]]])
+          else:
+            chb_bump([v for v, _b in decs])
         if not LEARN:
           return ("BJ", depth - 1)  # no clause database: chronological retreat
         if confl[0] >= 0:
@@ -1176,6 +1212,8 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
           return None
         if MEMO:
           memo_learn([(v, not b) for v, b in decs])  # decision nogood
+        if CHB:
+          chb_bump([v for v, _b in decs])  # leaf contradictions have no clause
         if not LEARN:
           return ("BJ", depth - 1)
         learn([(v, not b) for v, b in decs])
@@ -1218,6 +1256,76 @@ def solve(pos, neg, all_c, n, newton_steps=6, leaf_vars=16, stats=None,
         if s > score:
           best, score = lb, s
         t &= t - 1
+      if LOOKAHEAD_DEPTH and depth < LOOKAHEAD_DEPTH and not BRANCH_HOOK:
+        # Failed-literal probing over the top-K volume candidates. Warm
+        # probe clones (delta = one bit) keep each probe cheap; a dead
+        # polarity forces the opposite value like a unit, both dead is a
+        # conflict at this node, and survivors are ranked by the product
+        # of known-bit gains (march diff). CHB is skipped on nodes where
+        # lookahead runs: the reduction pick carries stronger signal.
+        kth = []
+        t = cand
+        while t:
+          lb = t & -t
+          v = lb.bit_length() - 1
+          kth.append((((pos[v] | neg[v]) & sample).bit_count(), lb))
+          t &= t - 1
+        kth.sort(key=lambda sv: (-sv[0], sv[1]))
+        fk = fv = 0
+        red_score = -1
+        for _s, lb in kth[:LOOKAHEAD_K]:
+          dead = 0
+          gains = [0, 0]
+          for pi, bval in enumerate((True, False)):
+            stp = st[:]  # warm probe clone; the node state is untouched
+            po = _propagate(pos, neg, ac[0], n, lin, occ, known | lb,
+                            (vals | lb) if bval else (vals & ~lb), stp,
+                            rows if USE_ROWS else None, False, wide_m[0],
+                            None, pb)
+            if stats is not None:
+              stats['look_probes'] += 1
+            if po is None:
+              dead |= 1 << pi
+            else:
+              gains[pi] = (po[0] & ~known).bit_count()
+          if dead == 3:
+            if stats is not None:
+              stats['look_dead'] += 1
+            if depth == 0:
+              return None
+            return ("BJ", depth - 1)  # both polarities die here: retreat
+          if dead:
+            fk |= lb
+            if dead == 2:  # False-branch dead -> force True (else False)
+              fv |= lb
+            if stats is not None:
+              stats['look_forced'] += 1
+          else:
+            rd = (gains[0] + 1) * (gains[1] + 1)
+            if rd > red_score:
+              best, red_score = lb, rd
+        if fk:
+          t = fk
+          while t:  # record like any forced var: trail, no clausal reason
+            lb = t & -t
+            v = lb.bit_length() - 1
+            trail.append(v)
+            lvl[v] = depth
+            reason[v] = -2
+            phase[v] = bool(fv & lb)
+            t &= t - 1
+          known |= fk
+          vals = (vals & ~fk) | (fv & fk)
+          continue  # re-propagate: _propagate picks up the delta
+      elif CHB:
+        best, score = 0, -1.0
+        t = cand
+        while t:
+          lb = t & -t
+          a = act[lb.bit_length() - 1]
+          if a > score:
+            best, score = lb, a
+          t &= t - 1
       snap = st[:]
       tlen = len(trail)
       bv = best.bit_length() - 1

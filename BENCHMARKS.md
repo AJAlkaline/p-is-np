@@ -194,6 +194,16 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   on), vs 155 nodes/4.2s and 1249/56s for the complete solver. Every
   restart dies in the same basin; the carry-chain satisfaction
   landscape is a local-minima trap.
+- `synthetictest/branch_cells.py` — branch-heuristic A/B cells: CHB
+  (learning-free conflict-activity ordering, jacsat.CHB) and
+  march-style failed-literal lookahead probing (jacsat.LOOKAHEAD_DEPTH,
+  warm-clone probes; dead polarity forces the opposite value).
+  RESULT: KILLED for the ECDSA family — CHB halves every random-UNSAT
+  tree (~2x, 3 seeds) but is seed-noise trending worse on ECDSA
+  (155->88 luck; 20->43, 81->500, 1249->1497); lookahead forces 3 root
+  vars at b8 (155->78) and 1 at b12 (tree identical). Ordering shuffles
+  the constant — sign included — without touching the exponent. Both
+  flags ship OFF. See "Branch heuristics: CHB and lookahead".
 - `synthetictest/dupscan.py` — repeated-literal clause scan. RESULT:
   the pubkey circuit emits 608 same-sign duplicate literals (all other
   families clean); they desynced the lazy cold build from planes_apply
@@ -433,6 +443,37 @@ the margin WIDENS with width — the tree IS a d-entropy sweep,
 order-insensitive in its exponential part; (2) external true-bit
 information is worth exactly its position premium, and only external
 information can collect it.
+
+**Branch heuristics: CHB and lookahead (branch_cells.py, 2026-12-07) —
+KILLED for this family.** The two strongest learning-free ordering
+ideas from the CDCL/SLS literature, shipped as opt-in flags and
+measured against the native volume heuristic (regression gate held:
+7247/155/1249 byte-identical with flags off):
+
+  family        base    CHB     lookahead (root / depth<2)
+  rand3-100 s0  7247    3385    7247 (0 forced) / -
+  rand3-100 s1  6017    2605    - / -
+  rand3-100 s2  8009    4237    - / -
+  ecdsa b8 s0    155      88      78 (3 forced) / 78
+  ecdsa b8 s100   20      43      - / -
+  ecdsa b8 s200   81     500      - / -
+  ecdsa b12 s0  1249    1497    1249 (1 forced) / 1249
+
+CHB (conflict-activity ordering without the clause database) halves
+the refutation tree on EVERY random-UNSAT seed — on UNSAT instances
+there is no satisfying leaf, so conflict-focused ordering shrinks the
+refutation. On the ECDSA family it is seed-dependent noise trending
+worse: the b8-seed-0 "win" (155->88) does not replicate (20->43,
+81->500 = 6x WORSE, 1249->1497 at b12). Failed-literal lookahead
+(warm-clone probes of the top-32 volume candidates, both polarities;
+a dead polarity forces the opposite value) finds 3 forcings at the b8
+root and exactly 1 at b12 — one deduction level deeper than the
+fixpoint buys nothing where the wall lives. Synthesis: on this family
+the tree is a d-entropy sweep and EVERY ordering lever — positional,
+JW, conflict-activity, lookahead reduction — shuffles the constant,
+sign included, without touching the exponent. CHB=False and
+LOOKAHEAD_DEPTH=0 ship; the code stays as instrumentation for future
+families (crafted/industrial UNSAT may behave like random UNSAT).
 
 **Wrong prefixes die fast (prefix_refute.py, 2026-12-07).** The
 complement of carryfirst: plant a COMPLETE wrong top half of d (true
@@ -778,6 +819,13 @@ rand3 no-op control matches exactly (7247 = 7247).
   8/8 cells at b8/b12/b16 — 155/1249/19985 at 512 through uncapped;
   the root probe runs when allowed and fails, costing wall-clock only;
   NEWTON_ACT_BUDGET=512 stands);
+  conflict-activity ordering and lookahead probing (branch_cells.py:
+  CHB halves every random-UNSAT tree — 7247->3385, 6017->2605,
+  8009->4237 — but is seed-noise trending worse on ECDSA: 155->88 luck,
+  20->43, 81->500, 1249->1497; march-style failed-literal lookahead
+  forces 3 root vars at b8 (155->78) and 1 at b12 (tree identical);
+  ordering shuffles the constant without touching the exponent; ships
+  CHB=False, LOOKAHEAD_DEPTH=0);
   GF(2)-lift incompleteness hypotheses (skeleton_check.py: no gap —
   recovered-basis rank equals emitted-row rank EXACTLY at b8 and b12,
   union adds nothing; the lift captures 100% of the linear skeleton
