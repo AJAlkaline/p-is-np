@@ -181,6 +181,14 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   sigs=4 — the nonce-layer ballast becomes load-bearing at width.
   Seed-aliasing hazard documented in its header (adjacent seeds
   silently re-run the same instance).
+- `synthetictest/sigmech.py` — mechanism probe for the sigcount
+  anomaly: basis rank, d-touching basis rows, and root-fixpoint forcing
+  (split d/k/other) per (width, sigs), plus full solves at b12.
+  RESULT: every static is FLAT — d_rows = b and zero d/k root forcing
+  at all 14 cells (b12/b16 x sigs 1..8); b12's tree is EXACTLY 1249 at
+  every sig count while wall scales 7.8s->190.7s. The b16 sigs=2
+  surplus is pure search dynamics (wrong d-branches survive deeper with
+  fewer chains). See "Signature-count mechanism".
 - `synthetictest/newton_budget.py` — NEWTON_ACT_BUDGET sweep
   (512/1024/1536/uncapped x b8/b12/b16). RESULT: node-identical in
   8/8 completed cells (155/1249/19985); uncapped at b8 pays +1.1s for
@@ -458,22 +466,54 @@ measured against the native volume heuristic (regression gate held:
   ecdsa b8 s100   20      43      - / -
   ecdsa b8 s200   81     500      - / -
   ecdsa b12 s0  1249    1497    1249 (1 forced) / 1249
+  ecdsa b16 s0 19985   19985    19985 (0 forced) / -
 
 CHB (conflict-activity ordering without the clause database) halves
 the refutation tree on EVERY random-UNSAT seed — on UNSAT instances
 there is no satisfying leaf, so conflict-focused ordering shrinks the
 refutation. On the ECDSA family it is seed-dependent noise trending
-worse: the b8-seed-0 "win" (155->88) does not replicate (20->43,
-81->500 = 6x WORSE, 1249->1497 at b12). Failed-literal lookahead
-(warm-clone probes of the top-32 volume candidates, both polarities;
-a dead polarity forces the opposite value) finds 3 forcings at the b8
-root and exactly 1 at b12 — one deduction level deeper than the
-fixpoint buys nothing where the wall lives. Synthesis: on this family
-the tree is a d-entropy sweep and EVERY ordering lever — positional,
-JW, conflict-activity, lookahead reduction — shuffles the constant,
-sign included, without touching the exponent. CHB=False and
-LOOKAHEAD_DEPTH=0 ship; the code stays as instrumentation for future
-families (crafted/industrial UNSAT may behave like random UNSAT).
+worse below the wall (the b8-seed-0 "win" 155->88 does not replicate:
+20->43, 81->500 = 6x WORSE, 1249->1497 at b12) and EXACTLY nothing at
+the wall: b16 is node-identical at 19,985. That parity is structural,
+verified by a DECIDE_HOOK trace: the CHB and volume decision sequences
+diverge on only 2 of the first 200 decisions and reconverge
+immediately — the two orderings explore isomorphic trees. Mechanism:
+the refutation ladder showed residual trees are EXACTLY 2^(f+1)-1
+complete trees, and a complete tree's size is order-invariant by
+construction; at b16 that structure dominates absolutely. Failed-
+literal lookahead (warm-clone probes of the top-32 volume candidates,
+both polarities; a dead polarity forces the opposite value) finds 3
+forcings at the b8 root, 1 at b12, 0 at b16 — one deduction level
+deeper than the fixpoint buys nothing where the wall lives. Synthesis:
+on this family the tree is a d-entropy sweep and EVERY ordering lever
+— positional, JW, conflict-activity, lookahead reduction — shuffles
+the constant at small width and changes NOTHING at the wall; the
+tree's size is order-invariant exactly where it is largest. CHB=False
+and LOOKAHEAD_DEPTH=0 ship; the code stays as instrumentation for
+future families (crafted/industrial UNSAT may behave like random
+UNSAT).
+
+**Signature-count mechanism (sigmech.py, 2026-12-07).** The sigcount
+anomaly inverted: the tree law 0.305x2^b holds at sigs=4 at every
+width (b16: 19,985 ~ 19,989 predicted), so the anomaly is sigs=2 at
+b16 sitting 3.6-4.6x ABOVE the law, not sigs=4 below it. The mechanism
+probe measured the candidate statics per (width, sigs) cell — basis
+rank, root-fixpoint forcing split d/k/other, basis rows touching d
+(d_rows), all WITHOUT full b16 solves. Result: every static is flat.
+d_rows = b exactly at every (b, sigs); the root fixpoint forces ZERO
+d-bits and ZERO k-bits at every cell (b12 x sigs 1..8, b16 x sigs
+1..8); rank scales linearly with the nonce layer (~1540 rows/sig);
+and at b12 the tree is EXACTLY 1249 nodes at every sig count 1..8
+while wall scales 7.8s -> 190.7s — same tree, linear per-node cost.
+No static property of the formula distinguishes the cells, so the b16
+sigs=2 surplus lives purely in search dynamics: with only two k-chains,
+wrong d-branches survive deeper before refutation (fewer independent
+adder chains constrain the same d). The attribution cell
+(decided/derived split at b16 sigs=2 vs 4) is the direct test.
+Lab note: gen_instance's salt cap went 1000 -> 100000 (b16/sigs>=6
+valid nonce chains are ~(n/2^b)^M_SIGS rare); the scan returns the
+first valid salt, so all previously-succeeding instances are
+unchanged — verified: b16/sigs=2 still d=11290 at seeds 0 and 1.
 
 **Wrong prefixes die fast (prefix_refute.py, 2026-12-07).** The
 complement of carryfirst: plant a COMPLETE wrong top half of d (true
@@ -822,10 +862,14 @@ rand3 no-op control matches exactly (7247 = 7247).
   conflict-activity ordering and lookahead probing (branch_cells.py:
   CHB halves every random-UNSAT tree — 7247->3385, 6017->2605,
   8009->4237 — but is seed-noise trending worse on ECDSA: 155->88 luck,
-  20->43, 81->500, 1249->1497; march-style failed-literal lookahead
-  forces 3 root vars at b8 (155->78) and 1 at b12 (tree identical);
-  ordering shuffles the constant without touching the exponent; ships
-  CHB=False, LOOKAHEAD_DEPTH=0);
+  20->43, 81->500, 1249->1497, and EXACTLY node-identical 19,985 at
+  b16 (DECIDE_HOOK trace: 2 divergent decisions of the first 200, then
+  reconverged — isomorphic trees; consistent with the refutation
+  ladder's exact 2^(f+1)-1 complete residual trees: at the wall the
+  tree size is order-INVARIANT); march-style failed-literal lookahead
+  forces 3 root vars at b8 (155->78), 1 at b12, 0 at b16; ordering
+  shuffles the constant at small width and changes nothing at the
+  wall; ships CHB=False, LOOKAHEAD_DEPTH=0);
   GF(2)-lift incompleteness hypotheses (skeleton_check.py: no gap —
   recovered-basis rank equals emitted-row rank EXACTLY at b8 and b12,
   union adds nothing; the lift captures 100% of the linear skeleton

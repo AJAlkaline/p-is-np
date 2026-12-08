@@ -25,6 +25,7 @@ Baselines (flags off, byte-identical path): ecdsa b8 = 155 nodes /
 
   python synthetictest/branch_cells.py        # b8 cells + rand3 control
   python synthetictest/branch_cells.py 12     # b12 cells
+  python synthetictest/branch_cells.py 16 chb look1_k32   # b16, arms only
 
 VERDICT (2026-12-07): KILLED for the ECDSA family; a real but modest
 win on random UNSAT only. Nodes (ok=True everywhere):
@@ -37,17 +38,25 @@ win on random UNSAT only. Nodes (ok=True everywhere):
   ecdsa b8 s100 SAT         20      43      -       -
   ecdsa b8 s200 SAT         81     500      -       -
   ecdsa b12 s0 SAT        1249    1497    1249    1249 (1 forced)
+  ecdsa b16 s0 SAT       19985   19985   19985 (0 forced)   -
 
-CHB halves the refutation tree on every random-UNSAT seed (~2x,
-consistent) but on ECDSA it is seed-dependent noise trending WORSE:
-155->88 was luck; the honest set is 20->43, 81->500 (6x!), 1249->1497.
-Lookahead forces 3 root vars at b8 (tree 155->78) and exactly 1 at b12
-(tree identical) — one deduction level deeper than the fixpoint buys
-nothing where it matters. Interpretation: on UNSAT instances there is
-no satisfying leaf, so conflict-focused ordering shrinks the
-refutation; on this SAT family the tree is a d-entropy sweep (the
-carryfirst law) and ordering shuffles the constant — sign included —
-without touching the exponent. Both flags ship OFF.
+The b16 parity is EXACT and structural, not an inert flag: a
+DECIDE_HOOK trace shows the CHB and volume sequences diverge on only 2
+of the first 200 decisions (the very first: var 16 vs var 0) and
+reconverge immediately — the two orderings explore isomorphic trees.
+The refutation ladder already showed residual trees are EXACTLY
+2^(f+1)-1 complete trees; a complete tree's size is order-invariant by
+construction, and at b16 that structure dominates absolutely: reorder
+the decisions all you like, the tree is the same tree. CHB halves every
+random-UNSAT tree (~2x, 3 seeds) but on ECDSA it is seed-dependent
+noise trending WORSE below the wall (155->88 luck; 20->43, 81->500,
+1249->1497) and exactly nothing AT the wall. Lookahead forces 3 root
+vars at b8 (155->78), 1 at b12, 0 at b16 — one deduction level deeper
+than the fixpoint buys nothing where it matters. Interpretation: on
+UNSAT instances there is no satisfying leaf, so conflict-focused
+ordering shrinks the refutation; on this SAT family the tree is a
+d-entropy sweep (the carryfirst law) whose SIZE hardens to full
+order-invariance at width. Both flags ship OFF.
 """
 import os
 import sys
@@ -85,18 +94,22 @@ def run_cell(label, args, check, chb=False, look=0):
   return st["nodes"], dt
 
 
-def ecdsa_cells(b):
+def ecdsa_cells(b, arms=("base", "chb", "look1_k32", "look2_k32")):
   import ecdsa_ladder as L
   inst = L.gen_instance(b)
   cnf, _dv = L.build(b, 1.0, inst)
   args = pack(cnf.cls, cnf.nv)
   check = lambda w: w is not None and L.extract_d_jacsat(w, b) == inst[3]
-  print("ecdsa b=%d: vars=%d clauses=%d (baseline 155 @b8 / 1249 @b12)"
-        % (b, args[3], len(cnf.cls)), flush=True)
-  run_cell("base", args, check)
-  run_cell("chb", args, check, chb=True)
-  run_cell("look1_k32", args, check, look=1)
-  run_cell("look2_k32", args, check, look=2)
+  print("ecdsa b=%d: vars=%d clauses=%d (baseline 155 @b8 / 1249 @b12 / "
+        "19985 @b16)" % (b, args[3], len(cnf.cls)), flush=True)
+  if "base" in arms:
+    run_cell("base", args, check)
+  if "chb" in arms:
+    run_cell("chb", args, check, chb=True)
+  if "look1_k32" in arms:
+    run_cell("look1_k32", args, check, look=1)
+  if "look2_k32" in arms:
+    run_cell("look2_k32", args, check, look=2)
 
 
 def rand3_cells(n=100, seed=0):
@@ -110,9 +123,15 @@ def rand3_cells(n=100, seed=0):
 
 
 def main():
-  bs = [int(x) for x in sys.argv[1:]] or [8]
+  args = sys.argv[1:]
+  bs = [int(x) for x in args if x.isdigit()]
+  arms = tuple(x for x in args if not x.isdigit())
+  if arms:  # explicit arm selection: skip the rand3 control and base
+    for b in bs or [8]:
+      ecdsa_cells(b, arms)
+    return
   rand3_cells()
-  for b in bs:
+  for b in bs or [8]:
     ecdsa_cells(b)
 
 

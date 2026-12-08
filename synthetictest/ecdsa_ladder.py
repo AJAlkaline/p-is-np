@@ -178,9 +178,14 @@ def xs_pow_mat(i, b):
 
 def gen_instance(b, seed=0):
   """Deterministic (p, G, n, d, sigs, h list). Retries d until all
-  nonces are valid (distinct, nonzero, invertible mod prime n)."""
+  nonces are valid (distinct, nonzero, invertible mod prime n). The salt
+  scan returns the FIRST valid key, so raising the cap never changes an
+  instance that previously succeeded — it only rescues (b, M_SIGS)
+  combos whose valid chains are rare (nonce validity is a
+  rejection sample k < n, so P(valid chain) ~ (n/2^b)^M_SIGS:
+  b16/sigs=6 needs ~10^3 salts, sigs=8 ~10^4)."""
   p, G, n = pick_curve(b)
-  for salt in range(1000):
+  for salt in range(100000):
     d = int.from_bytes(hashlib.sha256(b"ladder|%d|%d" % (b, seed + salt)).digest(), "big") % (n - 1) + 1
     ks, x = [], d
     ok = True
