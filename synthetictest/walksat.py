@@ -23,14 +23,24 @@ Control: random 3-SAT at alpha=3.0 (SAT w.h.p.) — validates the engine
   python synthetictest/walksat.py 12       # b12, both arms
 
 VERDICT (2026-12-07): KILLED. Control: rand3 alpha=3.0 n=100 solved in
-47 flips, instantly — the engine works. ECDSA: ZERO solutions in
-1.15M (b8 raw) / 514k (b8 flat) / 729k (b12 raw) / 489k (b12 flat)
-flips at 30s per arm — while the complete solver needs 155 nodes/4.2s
-(b8) and 1249 nodes/56s (b12). The GF(2)-flat arm halves flip rate
-(pivot dragging) and rescues nothing: the clause-satisfaction landscape
-of the carry-chain formula is a local-minima trap, not a slope. The
-incomplete method does not find what the complete one pays full fare
-for — on THIS family the sweep is the cheap part.
+47 flips, instantly — the engine works. ECDSA: ZERO solutions at 16
+restarts / 200k flips each:
+  b8  raw : 3.20M flips /  88.7s, closest  54 unsat (restarts 54..83,
+            mean ~65)  — jacsat: 155 nodes / ~4s
+  b8  flat: 2.84M flips / 120.0s, closest 152 unsat (restarts 152..225,
+            mean ~190)
+  b12 raw : 3.20M flips /  95.6s, closest 162 unsat (restarts 162..219,
+            mean ~190)  — jacsat: 1249 nodes / ~56s
+  b12 flat: 2.54M flips / 120.0s (13 restarts), closest 439 unsat
+            (restarts 439..519, mean ~490)
+Floors scale with m and every restart dies in the SAME basin (spread is
+a fraction of the mean — the landscape has one deep wrong minimum, not
+a scatter of them). The GF(2)-flat arm is ~3x WORSE than raw at both
+widths: pivot dragging halves flip rate and the linear skeleton REMOVES
+the clause slack local search feeds on — jacsat's deduction machinery
+is actively hostile to descent. The incomplete method does not find
+what the complete one pays full fare for — on THIS family the sweep is
+the cheap part.
 """
 import os
 import random
@@ -48,8 +58,9 @@ import ecdsa_ladder as L  # noqa: E402
 assert os.path.dirname(os.path.abspath(jacsat.__file__)) == ROOT
 
 NOISE = 0.5          # coin-flip: random literal vs greedy min-break
-BUDGET_S = 30.0      # wall budget per (arm, restart-batch)
-RESTARTS = 10
+BUDGET_S = 120.0     # wall budget per arm
+RESTARTS = 16        # 2^4 attempts (user request, 2026-12-07)
+MAX_FLIPS = 200_000  # per restart, so restarts actually cycle
 
 
 def mk_occ(cls, n):
@@ -182,14 +193,22 @@ def arm(cls, n, occ, lin, name, seed0=0):
   tm = ToggleMap(n, lin)
   t0 = time.perf_counter()
   flips = 0
+  best = len(cls)
   for r in range(RESTARTS):
     rng = random.Random(seed0 + r)
     x = flat_start(n, lin, rng) if lin is not None else [
         rng.randrange(2) for _ in range(n)]
     st = WS(cls, n, occ, x)
-    while st.bad and time.perf_counter() - t0 < BUDGET_S:
+    rmin = len(st.bad)
+    rf = 0
+    while st.bad and rf < MAX_FLIPS and time.perf_counter() - t0 < BUDGET_S:
       st.step(rng, tm)
       flips += 1
+      rf += 1
+      rmin = min(rmin, len(st.bad))
+    best = min(best, rmin)
+    print("      restart %2d: min_unsat=%d (%d flips)" % (r, rmin, rf),
+          flush=True)
     if not st.bad:
       el = time.perf_counter() - t0
       # paranoid re-verify against the raw clause list
@@ -200,8 +219,10 @@ def arm(cls, n, occ, lin, name, seed0=0):
     if time.perf_counter() - t0 >= BUDGET_S:
       break
   el = time.perf_counter() - t0
-  print("    %s: no solution in %d restarts / %d flips / %.1fs (%.0f flips/s)"
-        % (name, r + 1, flips, el, flips / max(el, 1e-9)), flush=True)
+  print("    %s: no solution in %d restarts / %d flips / %.1fs "
+        "(%.0f flips/s); closest approach = %d unsat clauses"
+        % (name, r + 1, flips, el, flips / max(el, 1e-9), best),
+        flush=True)
   return False
 
 

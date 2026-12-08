@@ -189,8 +189,10 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   and the GF(2)-flat variant (search only the affine flat of the
   consolidated XOR basis; flips drag dependent pivots). RESULT: KILLED
   — engine validated on rand3 alpha=3.0 (47 flips), then ZERO solutions
-  in ~0.5-1.2M flips/30s arms at b8/b12, vs 155 nodes/4.2s and
-  1249/56s for the complete solver. The carry-chain satisfaction
+  in 16 restarts x 200k flips at b8/b12 (raw floors ~65/~190 unsat,
+  flat ~3x worse — the skeleton removes the slack local search feeds
+  on), vs 155 nodes/4.2s and 1249/56s for the complete solver. Every
+  restart dies in the same basin; the carry-chain satisfaction
   landscape is a local-minima trap.
 - `synthetictest/dupscan.py` — repeated-literal clause scan. RESULT:
   the pubkey circuit emits 608 same-sign duplicate literals (all other
@@ -506,12 +508,17 @@ flat arm that searches only the affine flat of the consolidated XOR
 basis (RREF pivots follow each free-coordinate flip, so the linear
 skeleton stays satisfied on every step; free dims 3252/6572 at b8,
 6224/12381 at b12). Engine validated on the rand3 alpha=3.0 control
-(47 flips, instant). On the ECDSA family: ZERO solutions in 1.15M /
-514k flips at b8 (raw / flat, 30s each) and 729k / 489k at b12 —
-while the complete solver needs 155 nodes (4.2s) and 1249 (56s). The
-flat arm halves flip rate (pivot dragging) and rescues nothing. The
-carry-chain satisfaction landscape is a local-minima trap; partial
-search buys nothing here either.
+(47 flips, instant). On the ECDSA family at 16 restarts x 200k flips:
+ZERO solutions — b8 raw 3.20M flips/88.7s (closest 54 unsat, restarts
+spread 54..83 around ~65), b8 flat 2.84M/120s (closest 152, ~190),
+b12 raw 3.20M/95.6s (closest 162, ~190), b12 flat 2.54M/120s (closest
+439, ~490) — while the complete solver needs 155 nodes (4.2s) and
+1249 (56s). Every restart dies in the SAME basin (spread is a fraction
+of the mean: one deep wrong minimum, not a scatter). The flat arm is
+~3x WORSE than raw at both widths — pivot dragging halves flip rate
+and the linear skeleton removes the clause slack local search feeds
+on: jacsat's deduction machinery is actively hostile to descent.
+Partial search buys nothing here either.
 
 **Newton budget sweep (newton_budget.py, 2026-12-07).**
 NEWTON_ACT_BUDGET x {512, 1024, 1536, uncapped} at b8/b12/b16: the
@@ -763,8 +770,9 @@ rand3 no-op control matches exactly (7247 = 7247).
   prefixes are position-nearly-free: bottom-4 = 511 = 2^9-1, top-4 =
   783 via the wrap coupling; no cheap end of the key exists);
   incomplete local search (walksat.py: raw WalkSAT and the GF(2)-flat
-  arm both score ZERO solutions in ~0.5-1.2M flips at b8/b12 while the
-  complete solver needs 155/1249 nodes; engine validated on the
+  arm both score ZERO solutions in 16 restarts x 200k flips at b8/b12
+  — floors ~65/~190 unsat raw, ~3x worse flat — while the complete
+  solver needs 155/1249 nodes; engine validated on the
   alpha=3.0 control; the carry-chain landscape is a local-minima
   trap); Newton budget widening (newton_budget.py: node-identical in
   8/8 cells at b8/b12/b16 — 155/1249/19985 at 512 through uncapped;
