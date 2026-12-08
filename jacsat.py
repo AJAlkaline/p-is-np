@@ -377,9 +377,12 @@ def _propagate(pos, neg, all_c, n, lin, occ, known, vals, st, rows, root, wide=0
     if hasattr(pos, "store") and rows is not None:
       # lazy columns: row-wise plane build — O(literals) scalar ops
       # instead of streaming all n column materializations through the
-      # LRU. Counts free literals per unsatisfied narrow clause; the
-      # families here have no var twice in one clause (dupcheck), so
-      # literal counts == the column ripple's var counts.
+      # LRU. Counts free literals per unsatisfied narrow clause; this
+      # equals the column ripple's per-VAR counts only because
+      # pack_cols normalizes same-sign duplicate literals away
+      # (dupscan.py: 608 in the pubkey-union formula before the fix —
+      # they desynced this build from planes_apply's per-var
+      # decrements and stalled the fixpoint).
       ub = (unsat & narrow).to_bytes((all_c.bit_length() + 7) // 8, "little")
       kb = known.to_bytes((n + 7) // 8, "little")
       b0 = bytearray(len(ub))
@@ -1367,7 +1370,26 @@ class LazyCols:
 def pack_cols(cls, n, budget=1 << 30):
   """(pos, neg, all_c, n) from a clause list of (var, sign) pairs.
   Dense bigint columns while the estimated footprint fits `budget`;
-  past it, lazy columns over sparse occurrence arrays."""
+  past it, lazy columns over sparse occurrence arrays. Clauses are
+  normalized first: same-sign duplicate literals are dropped (a
+  semantic identity). The counter planes track each VAR once per
+  clause, so a repeated literal desyncs the lazy row-wise cold build
+  (literal counts) from planes_apply's per-var decrements — the missed
+  units stall the fixpoint with unsat != 0. Wall-cell bug, 2026-12-07:
+  608 same-sign duplicates in the pubkey-union formula; all regression
+  families measured clean (synthetictest/dupscan.py), so normalization
+  is a no-op there. Mixed-sign repeats (tautological clauses) are NOT
+  rewritten: none exist in any family measured, and dense var-counting
+  would over-force them in search — revisit if an encoder ever emits
+  one."""
+  norm = None
+  for c, clause in enumerate(cls):
+    if len({v for v, _ in clause}) != len(clause):
+      if norm is None:
+        norm = list(cls)
+      norm[c] = list(dict.fromkeys(clause))
+  if norm is not None:
+    cls = norm
   m = len(cls)
   if 2 * n * ((m + 63) // 64) * 8 <= budget:
     pos, neg = [0] * n, [0] * n

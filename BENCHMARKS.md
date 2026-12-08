@@ -168,6 +168,34 @@ python bench_one.py mini 1          # single benchmark cell (see its -h)
   Sequential pruning sums to ~2^(b+1) = ~6.5x native at any width;
   kills the "guess high bits one at a time" strategy. See "The
   refutation ladder".
+- `synthetictest/lowcliff.py` — the mirror: d-LOW ladder + nonce-prefix
+  probes. RESULT: position-invariant — b12 low ladder is
+  4095/2047/1023/511/255/127 = the high ladder rung-for-rung; no cheap
+  end of the key. k_0 bottom-4 wrong = 511 = 2^9-1 exact; top-4 wrong =
+  783 (the nonce's top bits set its magnitude vs n — they couple to the
+  wrap quotient and resist refutation more as width grows).
+- `synthetictest/sigcount.py` — tree law vs signature count. RESULT:
+  sigs=2 is the minimal uniquely-determining disclosure (sigs=1
+  underdetermined); b8/b12 sig-invariant (154/159/155, 1249/1249) but
+  b16 BREAKS: 71,507/91,027 nodes (seeds 0/100) at sigs=2 vs 19,985 at
+  sigs=4 — the nonce-layer ballast becomes load-bearing at width.
+  Seed-aliasing hazard documented in its header (adjacent seeds
+  silently re-run the same instance).
+- `synthetictest/newton_budget.py` — NEWTON_ACT_BUDGET sweep
+  (512/1024/1536/uncapped x b8/b12/b16). RESULT: node-identical in
+  8/8 completed cells (155/1249/19985); uncapped at b8 pays +1.1s for
+  the root probe that then fails. The cap is wall-clock insurance only.
+- `synthetictest/walksat.py` — incomplete-search A/B: classic WalkSAT
+  and the GF(2)-flat variant (search only the affine flat of the
+  consolidated XOR basis; flips drag dependent pivots). RESULT: KILLED
+  — engine validated on rand3 alpha=3.0 (47 flips), then ZERO solutions
+  in ~0.5-1.2M flips/30s arms at b8/b12, vs 155 nodes/4.2s and
+  1249/56s for the complete solver. The carry-chain satisfaction
+  landscape is a local-minima trap.
+- `synthetictest/dupscan.py` — repeated-literal clause scan. RESULT:
+  the pubkey circuit emits 608 same-sign duplicate literals (all other
+  families clean); they desynced the lazy cold build from planes_apply
+  (the wall-cell stall). Fixed by pack_cols normalization.
 - `synthetictest/derivprof.py` — decided-vs-derived attribution per key
   bit (hook probes; inertness asserted 155/1249). FINDING: a clean
   LSB->MSB cascade — at b12 exactly d0-d4 are DECIDED (first-known
@@ -439,7 +467,59 @@ again), matching carryfirst's 5.5x d-high-first penalty — the two
 experiments are the same mechanism. There is no cliff where refutation
 suddenly gets cheap: the "cheap" complete-prefix refutation is just
 the ladder's last rung, and the ladder's first rung (2^b-1 nodes at
-k=1) already exceeds the whole native tree.
+k=1) already exceeds the whole native tree. The mirror ladder
+(lowcliff.py) closes the position question: the d-LOW ladder at b12 is
+4095/2047/1023/511/255/127 — EXACTLY the high ladder rung-for-rung —
+and nonce-prefix probes are position-nearly-free (k_0 bottom-4 wrong =
+511 = 2^9-1 exact; top-4 wrong = 783: the nonce's top bits set its
+magnitude vs n, coupling to the wrap quotient, so they resist
+refutation more as width grows). There is no cheap end of the key, no
+cheap side of the constraints, no cheap granularity. Corollary
+answering "can a partial run harvest a few bits": NO — nothing is
+root-forced (coremap), branch-local values are guesses, and CERTIFYING
+even one bit costs the full refutation of its complement (b8 bit 0:
+257 nodes > the 155-node full solve). A non-terminating run yields
+zero certified bits; the wall is airtight.
+
+**Signature count and the tree law (sigcount.py, 2026-12-07).** All
+ladder cells to date use 4 signatures. Measured: sigs=1 is
+underdetermined (d_match=False — the honest minimum-disclosure bound
+is 2 sigs); b8 and b12 are sig-invariant (154/159/155 and 1249/1249 —
+the nonce-layer churn coremap measured is wall-clock ballast, not tree
+structure); but b16 BREAKS the invariance — 71,507 (seed 0) and
+91,027 (seed 100) nodes at sigs=2 vs 19,985 at sigs=4, with only ~27%
+cross-seed variance: the 3.6-4.6x effect is structural. More
+signatures = more linear rows = deeper root forcing, and at width that
+forcing starts paying in tree size. The tree law's 0.305x2^b constant
+is therefore a sigs=4 measurement; the exponential sweep in free
+d-entropy stands regardless. Per-node cost scales with clause-mask
+width as expected (b8: 1.2s at 9,979 clauses vs 4.6s at 20,039 — same
+155 nodes). Lab hygiene: gen_instance's salt scan aliases adjacent
+seeds to the same instance (seed 0 == seed 1 at b16/sigs=2); use
+strides >= 100.
+
+**Incomplete search: WalkSAT on the clause set and on the GF(2) flat
+(walksat.py, 2026-12-07) — KILLED.** The fair test of "an incomplete
+method finds what the complete solver pays full fare for": classic
+WalkSAT (coin-flip noise / greedy min-break), plus a jacsat-flavored
+flat arm that searches only the affine flat of the consolidated XOR
+basis (RREF pivots follow each free-coordinate flip, so the linear
+skeleton stays satisfied on every step; free dims 3252/6572 at b8,
+6224/12381 at b12). Engine validated on the rand3 alpha=3.0 control
+(47 flips, instant). On the ECDSA family: ZERO solutions in 1.15M /
+514k flips at b8 (raw / flat, 30s each) and 729k / 489k at b12 —
+while the complete solver needs 155 nodes (4.2s) and 1249 (56s). The
+flat arm halves flip rate (pivot dragging) and rescues nothing. The
+carry-chain satisfaction landscape is a local-minima trap; partial
+search buys nothing here either.
+
+**Newton budget sweep (newton_budget.py, 2026-12-07).**
+NEWTON_ACT_BUDGET x {512, 1024, 1536, uncapped} at b8/b12/b16: the
+tree is IDENTICAL at every budget in all 8 completed cells (155 /
+1249 / 19,985; the b16 1536 and uncapped cells are unrun). Uncapped at
+b8 pays +1.1s for the root probe, which then fails to find an
+improving step — the pre-cap profile reproduced. The budget is pure
+wall-clock insurance; 512 stays.
 
 **The LSB->MSB cascade (derivprof.py, 2026-12-07).** Decided-vs-derived
 attribution per key bit (inertness asserted: 155/1249 exact). At b12
@@ -508,9 +588,19 @@ differential plant-verify (counter BCP over the clause lists, seeded
 with initially-unit clamp clauses; validated on the sig-only b8 plant,
 6572/6572): the true key satisfies the ENTIRE union — pubkey circuit
 plus four signature circuits over shared d — with 0 unsatisfied
-clauses, all 366,912 vars assigned. The encoding is correct; the
-representation wall is cleared; whether jacsat's lazy propagate can
-SOLVE the planted union at scale is the open cell.
+clauses, all 366,912 vars assigned. The encoding is correct. Two
+follow-on findings: (1) the first jacsat lazy cross-check EXPOSED a
+real bug — the pubkey circuit emits 608 same-sign duplicate literals
+(dupscan.py; every other family is clean), which desynced the lazy
+row-wise cold build (literal counts) from planes_apply's per-var
+decrements and stalled the fixpoint; fixed by normalizing duplicates
+away in pack_cols (semantic identity; minimal repro verified both
+directions; gate re-run green). (2) With the fix, the jacsat lazy
+plant-propagate at union width did not complete within 3600s — a
+single root fixpoint over 1.16M clause columns is the new wall: the
+union wall has MOVED from memory (solved, 806x) to per-node wall-clock
+at union width. The union SOLVE cell stays open pending a chunked or
+incremental plane strategy for the lazy store.
 
 Findings:
 - The blowup is NODES, not per-node cost. 155 -> ~1250 nodes from b=8
@@ -617,7 +707,12 @@ rand3 no-op control matches exactly (7247 = 7247).
   occurrence rows + on-demand hot-window masks above; node-exact at
   155/1249, ~1.7x wall lazy-side; packs the 106.29 GB b8 union formula
   at 132 MB, 806x — clears the pubkey_union representation wall;
-  regression gate re-run green after the edit).
+  regression gate re-run green after the edit); pack_cols clause
+  normalization (same-sign duplicate literals dropped — semantic
+  identity; fixes the lazy cold-build desync the union wall cell
+  exposed: 608 dup literals in the pubkey circuit stalled the fixpoint;
+  minimal repro verified both directions, gate re-run green;
+  dupscan.py keeps the family census honest);
 - KILLED: clause learning (net loss + wrong verdicts); backjumping
   (same); PURE_JW branching (lost everywhere, 46x on rand150);
   union XOR rows (slower, no benefit); equivalence folding (profiled:
@@ -662,7 +757,19 @@ rand3 no-op control matches exactly (7247 = 7247).
   4095/2047/1023/511/255/127 at b12 sums to ~2^(b+1) = ~6.5x the
   native 0.305x2^b solve at any width, matching carryfirst's 5.5x;
   the right guess exits at the SAT leaf, a wrong guess never exits
-  early — that asymmetry IS the search cost);
+  early — that asymmetry IS the search cost); low-end pruning
+  (lowcliff.py: the d-low ladder is EXACTLY the d-high ladder
+  rung-for-rung at b12 — 4095/2047/1023/511/255/127 — and nonce
+  prefixes are position-nearly-free: bottom-4 = 511 = 2^9-1, top-4 =
+  783 via the wrap coupling; no cheap end of the key exists);
+  incomplete local search (walksat.py: raw WalkSAT and the GF(2)-flat
+  arm both score ZERO solutions in ~0.5-1.2M flips at b8/b12 while the
+  complete solver needs 155/1249 nodes; engine validated on the
+  alpha=3.0 control; the carry-chain landscape is a local-minima
+  trap); Newton budget widening (newton_budget.py: node-identical in
+  8/8 cells at b8/b12/b16 — 155/1249/19985 at 512 through uncapped;
+  the root probe runs when allowed and fails, costing wall-clock only;
+  NEWTON_ACT_BUDGET=512 stands);
   GF(2)-lift incompleteness hypotheses (skeleton_check.py: no gap —
   recovered-basis rank equals emitted-row rank EXACTLY at b8 and b12,
   union adds nothing; the lift captures 100% of the linear skeleton
@@ -698,9 +805,11 @@ rand3 no-op control matches exactly (7247 = 7247).
   (hybrid_ab.py: the b8 union — 366,912 vars / 1,158,705 clauses,
   106.29 GB dense estimate — packs at 132 MB peak, 806x; encoding
   validated end-to-end by differential plant-verify: the true key
-  satisfies the full pubkey+sig union with 0 unsat). The union SOLVE
-  cell is reopened; per-node lazy cost at that scale is the open
-  question;
+  satisfies the full pubkey+sig union with 0 unsat). The jacsat lazy
+  propagate at that width exceeds 3600s for a single root fixpoint —
+  the union wall has MOVED from memory to per-node wall-clock; the
+  union SOLVE cell stays open pending a chunked/incremental plane
+  strategy for the lazy store;
   pseudo-Boolean column lifting on factoring (pb_factor.py: residual
   bounds + lowest-column parity via the new pb hook — WASH, 0-3%
   nodes across 7 cells, forced=0 everywhere; the one 6.7x cell was
