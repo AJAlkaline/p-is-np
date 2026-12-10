@@ -78,14 +78,9 @@ deadman/
   WHATS-PROVEN.md           claims ledger: proved / measured / derived /
                             refuted-by-us / conjectured / open
   SWITCH.md                 trigger spec, mirrors, trustees, revocation
-  ARMING.md                 published vs armed; heartbeat tag format,
-                            hold / disarm / retire, the trustee job text,
-                            the six dry runs, the calendar
   VERIFY.md                 reproduction sheet, expected outputs, runtimes
   MANIFEST.sha256           sha256 of every file below (this dir), sorted
   PUSH.sh                   the three commands that execute a release
-  watchdog.py               the timer: beat / status / check / selftest /
-                            install; 8/8 trigger tests; fail-open
   LICENSE                   same licence as the repository root
 
   proof/
@@ -97,17 +92,11 @@ deadman/
   lab/                      everything that produced §1(a) and §1(c)
     go.py                   one-word verbs, no flags: check corpus scan
                             prefix key
-    rfc6979lab/derive.py    closed form: 2**bits(r) HMAC chains recover d
-                            from one signature, no ECDLP / SAT / lattice
-    rfc6979lab/hybrid.py    dispatch: scan | lattice | sat by cost law
-    rfc6979lab/fixedpoint.py  the class fixed point as CNF (alpha probe);
-                            --corpus takes a corpus.save dir or a bare
-                            JSONL of r,s,z
     rfc6979lab/             package: crypto, corpus, circuit, sha256_cnf,
                             hnp, bench, real_corpus + FLAGS/NOTES/REAL_CORPUS
     bench_nonce_compare.py  Unified_SAT vs CaDiCaL on the same CNF
 
-  skeleton_key/             the SAT side ("the Skeleton Key")
+  solver/                   the SAT side
     jacsat.py  unified_sat.py  anf_lift.py  gate_lift.py
     unified_sat_test.py     validate / fuzz / bench / b8
     UNIFIED_NOTES.md        what was fixed, what was measured, what remains

@@ -21,44 +21,6 @@ is gone should fire Continuity. Firing both is the default only when the
 evidence is behavioural (missed heartbeats **and** unreachable contact for 2×
 the grace period), never merely "the server is down".
 
-### Tier 1 — intent marker (added 2026-12-22)
-
-A deliberately cheap public signal that the operator is alive and intends the
-current baseline to be visible, without firing Continuity or opening the sealed
-ref:
-
-* push the updated `lighthouse` branch to the primary remote;
-* push an annotated tag `intent-YYYY-MM-DD` whose message is machine-readable:
-  first line `intent`, then `utc: <ISO8601 Z>`, then `lighthouse: <commit>`;
-* refresh the durable `lighthouse.bundle` / `lighthouse.patch` mirrors beside
-  the tree and their hashes.
-
-It is not a heartbeat (it does not reset or shorten the heartbeat deadline), it
-is not T1/T2, it does not publish `ANNOUNCE.md`, and it does not open `onepiece`.
-Keep the marker in history after any later release.
-
-### Tier 1.5 - declared intent (added 2026-12-22)
-
-A stronger public signal than the Tier 1 intent marker, still below
-Continuity: the operator declares a visible checkpoint, names its boundary, and
-commits to a short visibility horizon without publishing `ANNOUNCE.md` or
-opening `onepiece`.
-
-* merge the intended work into `lighthouse` and push it;
-* add or update a short `STATUS.md` in `deadman/` stating: alive, what changed,
-  the current boundary (including "`onepiece` remains sealed"), and the next
-  checkpoint;
-* push an annotated tag `intent2-YYYY-MM-DD` whose message is machine-readable:
-  first line `intent2`, then `utc: <ISO8601 Z>`, then `lighthouse: <commit>`,
-  `status: declared`, and `hold_through: <ISO8601 Z>`;
-* refresh the durable `lighthouse.bundle` / `lighthouse.patch` mirrors and
-  their hashes.
-
-Tier 1.5 does not publish `ANNOUNCE.md`, does not open `onepiece`, and does not
-reset or shorten the heartbeat deadline. `hold_through` is a visibility
-commitment only and does not alter watchdog timing. It is an intent escalation,
-not a T1/T2 release trigger; the heartbeat remains the liveness signal.
-
 ## 2. Heartbeat (the liveness signal)
 
 Cadence: **72 h**. Grace: **24 h**. Beacon: a signed, public, push-free blob the
@@ -68,10 +30,6 @@ fallback if the beacon host disappears.
 
 * Each heartbeat replaces the beacon body with the current UTC timestamp and a
   signature from ⟨`key:` short fingerprint⟩.
-* The local fallback is an **annotated** tag `heartbeat-YYYY-MM-DDTHHMM` whose
-  message is machine-read (`alive` / `utc:` / `hold_until:`).  Lightweight tags
-  carry no tagger date and are not heartbeats.  Exact format, hold semantics,
-  disarm/retire files and the trustee job text: `ARMING.md` §1–§5.
 * A heartbeat is *fresh* if `now − beacon_ts < 72 h + 24 h`.
 * The timer is armed from the **last** heartbeat, not from a fixed date, so
   travel and outages do not accumulate.
@@ -88,11 +46,6 @@ fallback if the beacon host disappears.
 Both automated and human paths require the *same* two signals: (i) the
 heartbeat tag is older than its deadline, **and** (ii) the beacon is stale.
 One channel dying is not evidence of anything.
-
-Mechanically, "stale" means observed stale twice, ≥ 24 h apart, by different
-scheduled runs (the `state.confirm` file in `ARMING.md` §4.1); and "unreachable"
-has its own decision, the **fail mode**, recorded in `ARMING.md` §4.3.  An
-unstated fail mode is one chosen by the router.
 
 ## 4. Release procedure (no edits at release time)
 
@@ -125,9 +78,7 @@ release, add `FIX-<date>.md` and a new tag. History is the evidence.
   `corpus/README.md` §4. A bundle survives the repo being taken down; that is
   why it exists.
 * Patch: `lighthouse.patch` (`git format-patch main..lighthouse`), 1 file.
-  Apply with `git am --keep-cr` on a fresh clone of any of the above (the
-  `--keep-cr` preserves the CRs that several committed blobs carry; plain
-  `am` silently strips them and the tree will not match).
+  Apply with `git am` on a fresh clone of any of the above.
 * Mirrors: ⟨`…`⟩ — fill at least two, on different providers/jurisdictions.
 * Durable: IPFS CID ⟨`…`⟩; archive.org item ⟨`…`⟩; both filled at first release
   and never edited afterwards.
@@ -167,11 +118,6 @@ the result into `SWITCH.md` §9. A switch with no dry-run record is a wish.
 | date | action | by | result |
 |---|---|---|---|
 | 2026-12-10 | tree assembled, Lean 4.36.0 compiled, sample audited | operator | armed locally |
-| 2026-12-11 | watchdog.py selftest 8/8; fail-open ratified; T0 beat pushed | operator | **armed** — heartbeat cadence live (`beat` ≤ 60 h, hard 72 h + grace) |
-| 2026-12-11 | remote branch deleted, tags survived; branch restored + fresh beat | operator | **armed** — anchor moved to restoration beat; tags confirmed durable |
-| 2026-12-22 | Tier 1 intent marker; updated lighthouse branch shipped; onepiece kept sealed | operator | `intent-2026-12-22` pushed; branch `lighthouse` updated; mirrors refreshed |
-| 2026-12-22 | Tier 1.5 declared intent; consolidation implementation checkpoint; onepiece remains sealed | operator | `intent2-2026-12-22` pushed; `lighthouse` includes `STATUS.md`; mirrors refreshed |
-| 2026-12-22 | end-to-end switch validation: selftest 8/8, bundle clones verified, patch-mirror regenerated (CR-preserving, `am --keep-cr`) | operator | `lighthouse.patch` sha256 `38cb55ac…`; Run 4 deadman-tree equality holds |
 | ⟨`…`⟩ | dry run (continuity) | ⟨`…`⟩ | ⟨`…`⟩ |
 | ⟨`…`⟩ | first heartbeat tag | ⟨`…`⟩ | ⟨`…`⟩ |
 
@@ -195,7 +141,6 @@ named `onepiece`, cut from the release commit, containing `onepiece/PLAN.md`
 and `onepiece/README.md`. It is **not pushed** and it is **not** a tag.
 
 * Artifact: `onepiece.bundle` beside this tree, hash in `onepiece.sha256`.
-* Archive mirror: https://archive.org/download/onepiece_20261222
 * Holders: the three trustees (§6), one copy each, in three jurisdictions.
 * Opening: contingency step 6 (§4). Continuity alone does **not** open it.
 * Rationale: a plan announced before it is carried out invites the
