@@ -1,0 +1,109 @@
+# Claims ledger
+
+Six buckets, one line per claim, each with a **falsifier**: the observation
+that would move it down a bucket. Nothing is listed as proved unless a
+machine or an exhaustive enumeration checks it.
+
+Reproduction commands live in `VERIFY.md`; numbers in `analysis/MEASUREMENTS.md`.
+
+---
+
+## A. Machine-checked (Lean 4.36, `proof/Quotient.lean`, 119 lines)
+
+`#print axioms` output for each; the bracketed part is *what the proof paid*.
+
+| # | Theorem | Statement (plain) | Axioms |
+|---|---|---|---|
+| A1 | `witness_from_decisions` | A correct prefix-decision oracle for a `k`-bit verifier yields an accepted witness in `k` decisions. Constructive: `search` is a `def`. | `[propext, Quot.sound]` |
+| A2 | `witnessOf_spec` | Given only `∃w, φ w`, a witness can be *named*. | `[Classical.choice]` |
+| A3 | `unique_not_lossy` | If every width-`k` accepted witness is equal, the verifier is not lossy at `k`. | *(none)* |
+| A4 | `pad_equiv` | Ignoring one bit preserves satisfiability. | `[propext]` |
+| A5 | `pad_lossy` | Ignoring one bit *creates* a twin: padding manufactures slack for free. | `[propext]` |
+
+**A2−A1 is the whole thesis.** Same conclusion, same logic; the only
+difference is that A2's witness was *assumed into existence* by one axiom and
+A1's was *built* by `k` calls. `P = NP` is the question of when A2 can be
+replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
+
+## B. Measured (scripts in `lab/`, sample in `corpus/`)
+
+| # | Claim | Value | Falsifier |
+|---|---|---|---|
+| B1 | Real corpus is one key | 69,596 rows; `r`, `z` all distinct; `02‖XQ` verifies **500/500** (parity 1: 0/500) | a row failing verification under `XQ` |
+| B2 | Signer normalises S | `s ≤ N/2` in **69,596 / 69,596** | any high-S row |
+| B3 | Signer grinds R | `r < 2^255` and `r < P/2` in **69,596 / 69,596** | any high-R row |
+| B4 | …and it is `libsecp`-style | 4 forecast bytes `≈ 2^-126`; low-R × low-S `= 2^-139,192` if independent | two independent biases would show partial rates |
+| B5 | Contrast corpus is pre-RFC6979 | 741 rows: **49.4%** low-S, **50.7%** low-R | — |
+| B6 | No nonce reuse | 0 repeated `r`; 0 repeated `z` | a repeat → key in one division |
+| B7 | Round-truncation is a *read cutoff* | `r=9`: 32 of 256 key bits visible; `+32` per round; saturates `r=16`; avalanche `≈127/256` at every stage | a bit that matters at `r=9` outside bytes {0,1,2,31} |
+| B8 | Amplifier cost, `r=9` | 0 free → 12.5 s · 8 → 66.5 s · 16 → 129.6 s · 24 → >173 s · 248 → >1500 s | a plateau below 2^248 reachable |
+| B9 | Cost is conflicts, not time | 1,030 conflicts solve the fully-pinned top-8 instance | — |
+| B10 | `d ↦ dG` has no slack | 256 one-bit flips: mean **128.2/256** x-bits change; min 110; **0** flips preserve `x` | an inert key bit |
+| B11 | Aliasing is demo-able in closed form | keys `d`, `d+2^31` share nonces at `r ≤ 15`; one message → `k = r t/(s₂−s₁)` → both keys, no solver | `r=16` breaking the alias (it does) |
+| B12 | HNP frontier on synthetic full-round corpus | `ell·m ≈ 480`: 80×6 ok, 64×6 fail, 64×8 ok, 96×4/5 fail, 96×6 ok | recovery outside the band |
+| B13 | Synthetic corpus is internally consistent | `go.py check`: circuit × 3 cores + lattice all recover the planted key | any "NO" in that output |
+
+## C. Derived on paper (`proof/QUOTIENT.md`, plus §3 of `README.md`)
+
+| # | Claim | Note |
+|---|---|---|
+| C1 | **Section Lemma** — compression helps iff a computable transversal of the fibres exists | 5 lines; the formal content of "the verifier reduces the problem" |
+| C2 | `P = NP` ⇔ every polynomial witness relation has a polynomial selector | standard `FP=FNP` + sentinel; this is the *definition* being used |
+| C3 | Slack size is not a hardness measure | padding (A4/A5); `unique-SAT` for the other extreme |
+| C4 | A lossy map cannot be *uniquely* identified from below its rank | pigeonhole; and conversely uniqueness ⇒ injective interface ⇒ zero slack |
+| C5 | `¬OWF` is strictly weaker than `P=NP` (Pessiland is compatible); `OWF ⇒ PRG` (HILL) makes "lossy ⇒ hard" a theorem, not a hope | corrects an earlier over-claim |
+| C6 | `rank(f∘g) ≤ min(rank f, rank g)`; public-key hashing cannot *create* slack | gives the interface calculus used in B1–B12 |
+| C7 | One-wayness ⇔ the live-prefix fraction falls too slowly in every polynomial order | the "pruning profile" formulation |
+
+## D. Refuted by us (kept because they were believed here first)
+
+| # | Believed | Killed by |
+|---|---|---|
+| D1 | "`ell=4` on the mask corpus is a 4-bit leak" | B2/B3: effective prefixes are only `{0,15}`, so it is a **1-bit** sign leak; hence the odd frontier `ell·m≈480` |
+| D2 | "The 24 bits of positional mapping are key material" | the positions are a public function of `(r, layout)`; secret ledger is `32 + 0`, not `32 + 24` |
+| D3 | "Lossiness ⇒ recoverability" | A4/A5 (padding): slack is free, hardness unchanged |
+| D4 | "A lossy verifier can *uniquely* verify" | A3 + definition: unique ⇔ fibre is a point ⇔ no slack; the only exception is the `±k` twin, and `Q` kills it |
+| D5 | "No lossy one-way functions ⇒ `P=NP`" | false as stated; `¬OWF` is Pessiland-compatible. The correct escape is via `OWF ⇒ PRG` ⇒ lossy OWF, which makes the *contrapositive* true and the claim merely **equivalent** to `¬OWF`, not to `P=NP` |
+| D6 | "Compression is *why* the toy solves fast" | B7: why is the **read cutoff**. Compression is a description; deleting the unread bits changes nothing |
+| D7 | "The amplifier chart shows subpolynomial SAT" | B8/B10: bounded range (0–24 free), two censored points, and a 32-bit ceiling; also 1,030 conflicts vs 1.7 M clauses — hidden by wall-clock |
+| D8 | "`sha256` core at `r=2` is a weak cipher" | measurements are *preimage* difficulty of a padded message: `r=2` solve is 0.13 s but `d` is not determined (collision-rich), `r=16`+ changes regime |
+| D9 | "The corpus key is recoverable by a leak we found" | B1–B6 + D-null scans: **no key**. See §F |
+| D10 | "`conv-A` is the corpus convention" | the fingerprints (100% low-S, 100% low-R) select `libsecp`; `conv-A` with fixed zero data cannot produce either rate |
+
+## E. Conjectured (named, with schedules)
+
+| # | Conjecture | Prediction if true | What would kill it |
+|---|---|---|---|
+| E1 | **Invisible flat directions** — every polynomial verifier has a polynomial order in which the live fraction stays ≥ 2^-poly | `P = NP`; equivalently A2 collapses to A1 for all poly verifiers | a poly verifier with no such order (a *proof* of `P ≠ NP`) |
+| E2 | **Balance-width law** — truncated SHA-256 at `r` rounds has a knee at `w(r) ≈ 2.7·r` free key bits | `w(9) ∈ [16,24]` (fits B8); `w(16) ∈ [40,48]`; `w(64) ≈ 176` | a `r=16` sweep whose knee is not near 43, or a full-round knee far from 176 |
+| E3 | **One Piece is rank-256** — a P2PK output to a hash-to-curve point has no collision interface | no collision-based attack, for any method; only an ECDLP algorithm opens it | any `O(2^{<128})` collision-family attack on such a point |
+| E4 | **HD alias pairs** — with 32 visible bits, ~2^16 derived children contain an alias pair w.p. ≈ 0.6, and such a pair leaks the *parent* private key | an implementation bug of this shape is recoverable in closed form | a counterexample with a *hard* section despite the alias |
+| E5 | **The corpus signer is honest** (not a puzzle) | every structural hypothesis about it fails; only its metadata is unusual | one verified non-canonical signature |
+
+E1 is `P = NP` restated and is therefore not a claim to be "believed"; E2 is
+the only crisp numerical prediction in the set and `VERIFY.md` §3 gives the
+experiment that tests it.
+
+## F. Open (not claimed, not refuted)
+
+* Whether `w(16)` really lands in `[40,48]` (compute: `amplifier` sweep at
+  `rounds=16`, `top-n ∈ {224,216,208,200,192}`, cap 1 h each).
+* Whether a **whitened** order (e.g. algebraic normal form of the seen bits,
+  or the solver's own learned clauses) can beat the natural order at `r=9`.
+  If it can, E1 gains a constructive example; if it cannot, E2's knee is
+  intrinsic and not an artifact of bit order.
+* Whether the real corpus's *address* interface (H160) is reachable at
+  2^80 for a funded target, and what that would mean for salvage pricing.
+* The identity of the corpus signer. The fingerprints constrain the
+  *implementation*, not the *person*, and nothing here should be read as
+  naming anyone.
+
+## G. Not claimed
+
+* That `d` is known.
+* That `P = NP` is proved. The Lean file proves lemmas about *one* verifier
+  presentation; the open sentence of `proof/LEAN.md` §4 is the conjecture.
+* That the real corpus is anomalous. It is a good signer; the audit's
+  result is the *absence* of a lattice-visible defect, which is a weaker
+  and more useful statement than a defect.
+* Any practical break of secp256k1, SHA-256, or Bitcoin.

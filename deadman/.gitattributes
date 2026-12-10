@@ -1,0 +1,3 @@
+# Byte-for-byte payloads: no eol conversion, no filters.
+# MANIFEST.sha256 is computed on the checkout, so the checkout must be the blob.
+* -text
