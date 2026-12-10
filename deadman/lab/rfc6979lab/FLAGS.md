@@ -146,40 +146,6 @@ d_match=True`; flipping one bit gives `prefix_agrees=False` and `UNSAT` in
 7.3 s (rounds=9, m=1).  So the pinned bits really are constrained, and a
 verbose “SAT” is never a silently-ignored prefix.
 
-### Derive (closed form, no solver)
-
-```bash
-# a corpus.save directory: rounds/core/mask read from meta.json
-python -m rfc6979lab.derive --corpus _runs/c8 --full --verify-all
-
-# a bare JSONL of r,s,z: say the model yourself
-python -m rfc6979lab.derive --corpus sigs.jsonl --rounds 8 --core libsecp --full
-
-# 64-round file: a sampled scan, with an honest ETA, never terminates usefully
-python -m rfc6979lab.derive --corpus sigs.jsonl --rounds 64 --max-tried 200
-```
-
-The mask (`visible key bytes`) is **detected**, not assumed: the tool flips one
-key byte at a time and keeps the positions that move the nonce, then re-checks
-it on independent probes. Cost is `2**bits` HMAC chains, `bits = 8 *
-len(mask)`; `--full` scans the image, `--seeded HEX` tries one class,
-`--max-tried N` samples. A planted key in `meta.json` seeds automatically.
-
-### Hybrid dispatch (which engine, and why)
-
-```bash
-python -m rfc6979lab.hybrid table          # cost table at alpha=state
-python -m rfc6979lab.hybrid frontier       # same, as a grid over alpha
-python -m rfc6979lab.hybrid explain --rounds 10 --ell 8 --m 80 --budget 3600
-python -m rfc6979lab.hybrid run --corpus DIR --profile gpu --budget 600
-```
-
-Rules: any leak with `ell*m >= 480` -> lattice (round-independent); else
-`r <= 9` -> scan; else SAT if the fitted `alpha` is below the printed
-crossover, otherwise `unknown` (it prints the number instead of hiding it).
-`--budget` turns a too-slow answer into `sniff` (exit 1): plan, do not start.
-`fixedpoint.py` is the alpha instrument (`lane`, `sweep`, `alpha`).
-
 ### Lattice from a corpus
 
 ```bash
