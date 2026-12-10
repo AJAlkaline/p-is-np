@@ -1,0 +1,66 @@
+# Release record — first push
+
+**Published:** 2026-12-10T22:05Z (GitHub `AJAlkaline/p-is-np`).
+This file is the first commit *after* the tagged payload; the tag is the
+payload, this is the receipt that it left the machine.
+
+## Public refs
+
+| ref | object | note |
+|---|---|---|
+| `main` | `4ba56b4…` | untouched by this release |
+| `lighthouse-2026-12-10` | annotated tag | points at the payload commit (parent of this file) |
+| `heartbeat-2026-12-10` | lightweight tag | same commit; first cadence mark |
+| branch `lighthouse` | public | tip = payload commit + this record |
+
+`MANIFEST.sha256` at the **tag** covers 35 files (the payload). At the
+**branch tip** it covers 36 (payload + this file). Both verify within their own
+commit; `sha256sum -c` is the test, and `git describe` tells you which you are
+holding.
+
+## Sealed ref
+
+| | |
+|---|---|
+| branch | `onepiece` (not pushed, not tagged) |
+| commit | `3b747deee972d2f4a45fe077f519a6595ccadac8` |
+| contents | `onepiece/PLAN.md` (187 lines), `onepiece/README.md` (24 lines) |
+| artifact | `onepiece.bundle`, sha256 `370467dc606702257d28603dde860a18815b8c3a122c23249311845f7c294b5f` |
+| artifact | `onepiece.patch`, sha256 `76adaecce033b330aab2e5fbd04214e6c2ef7445f85db48ee4bc6a0eedc6e1c6` |
+| opening | contingency step 6 — `SWITCH.md` §4 and §11 |
+
+The sealed branch is cut from the payload commit, so it contains the payload
+plus one commit. Nothing in the payload names the plan; nothing in the plan is
+required to check the payload.
+
+## Verified from a clone of the remote
+
+* `MANIFEST.sha256` — 35/35 OK, 0 failed.
+* `proof/Quotient.lean` — `witness_from_decisions` → `[propext, Quot.sound]`;
+  `witnessOf_spec` → `[Classical.choice]`.
+* `lab` — `real_corpus verify --sample 8` → `verify XQ parity 0: 8/8`.
+* `ls-remote` — `main` unchanged; `lighthouse` and both tags at the payload
+  commit; **no** `onepiece` ref present.
+
+## What this release does and does not publish
+
+**Does:** the method, the measurements, the null results, the Lean file, the
+audit of the 69,596-signature corpus, the switch mechanics, and the announcement
+text — including its optional treasure paragraph.
+
+**Does not:** the operation plan (`onepiece`), any private key, any claim that
+`P = NP` is proved, any claim that the corpus key is recovered.
+
+## Cadence
+
+* First heartbeat: **2026-12-10T22:05Z**.
+* Next due: **2026-12-13T22:05Z** (72 h). Grace to **2026-12-14T22:05Z**.
+* Beacon: ⟨unset — `SWITCH.md` §2⟩. Until the beacon exists, the two-signal rule
+  in §3 is not armed; the cron path (T1) is the only path.
+
+## Note on publishing an inert switch
+
+Publishing the switch before it is needed costs nothing and buys the one thing
+a dead-man's switch cannot buy at trigger time: a *baseline*. A reader who finds
+`lighthouse` on the day it fires can compare it with the day it was armed. If
+the two differ, the difference is the message; if they do not, the silence is.
