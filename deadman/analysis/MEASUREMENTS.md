@@ -316,20 +316,39 @@ r=9  m=4  t=0  pinned class  (running)          -> m does not obviously help
 r=10 m=1  t=0  pinned class  cap 3000 conflicts  -> CAP  275 s   10.9 conf/s
 ```
 
-Not measured: the *unpinned* solve time, i.e. alpha.  Two partial bounds:
+Not measured: the *unpinned* solve time, i.e. alpha.  The r=10 lane probe ran
+two endpoints (t=0 and t=64) at fixed rounds; neither solved inside its first
+cap, which is itself data:
 
-- **Wall lower bound.**  The t=64 lane of the same r=10 instance was started
-  16:27Z with a 25 000-conflict cap.  At 21:35Z it had produced no verdict, so
-  `T(64) > 18 000 s` against `T(0) = 275 s`; with `T(t) = T0 2**(alpha t)` that
-  gives **alpha > 0.094** (and the true step per bit is larger wherever the
-  conflict *rate* also falls, which it does: 14.6 conf/s at r=9,t=0 versus
-  4.2 at t=8).
-- **Propagator-only growth is not search.**  Capped runs show wall per
-  conflict rising with t (r=9: 137 s / 2 000 at t=0, 480 s / 2 000 at t=8), so
-  a *fixed conflict cap* sweep measures propagation cost, not the exponent.
-  The probe schedule above was sized in wall time for that reason; the
-  remaining error is the unknown cost of the final conflicts (learned-clause
-  growth), which only a solved lane removes.
+```
+r=10  t=0    cap  3 000 conflicts   275 s   NULL   10.9 conf/s
+r=10  t=64   cap 25 000 conflicts   544 s   NULL   46.0 conf/s   186 648 decisions
+r=10  t=48   cap  8 000 conflicts  >18 000 s  killed   (memory 2.3 GB, rate <0.5/s)
+```
+
+Three lessons, two of them unexpected:
+
+1. **Throughput rises with t.**  The fully-pinned-end lane (t=0) pays 92 ms per
+   conflict, the all-free lane 22 ms -- so the old "cap conflicts, compare
+   walls" habit gives an inverted picture.  Search cost per *decision* is the
+   comparable quantity here: 3847 at t=0, 186 648 at t=64.
+2. **t is not monotone in difficulty.**  t=48, which lies between the two,
+   rate-collapsed (2.3 GB, five hours without reaching 8 000 conflicts) while
+   both endpoints are fast.  The effect is real but unexplained; record it,
+   do not average it away.  It is exactly the sort of non-uniformity that the
+   E7 single-exponent law would rather not see.
+3. **Only the endpoints can be bounded cheaply.**  From caps alone:
+
+```
+alpha > log2(25000/3000)/64  = 0.048   (conflict caps)
+alpha > log2(186648/3847)/64 = 0.087   (decision caps)
+```
+
+so `alpha` is above the value at which SAT would decisively beat a GPU scan
+at r=10 (`0.03`), and below the values (0.2-0.5) at which r=11 becomes a
+multi-year single-core bet.  The transmitting step is a **solved** endpoint:
+a second probe (r=10, caps 20 000 / 100 000, file `hybrid_alpha_r10b.json`)
+is in flight for exactly that, and `hybrid.py` will pick it up automatically.
 
 The lane probe is expensive for two reasons recorded here so they are not
 rediscovered:
