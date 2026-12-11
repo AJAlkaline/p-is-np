@@ -15,15 +15,15 @@ and no conversation history.
 
 | component | state | what "done" looks like |
 |---|---|---|
-| payload (`lighthouse`) | **published** | tag verifies 35/35; branch tip 38/38 |
+| payload (`lighthouse`) | **published** | tag verifies 35/35; branch tip 36+/36 |
 | sealed plan (`onepiece`) | **sealed**, in 3 bundles | trustees confirm receipt + hash |
-| watchdog (cron/poller) | **installed** (this host) + reference impl `watchdog.py` | §4; `watchdog.py selftest` 8/8 |
-| heartbeat signal | **live**: T0 = 2026-12-11 | §1 tag pushed each ≤ 72 h |
-| hold mechanism | **implemented** | §2; selftest case `hold postpones the deadline` |
-| disarm / retire | **implemented** | §3; selftest cases `DISARM`, `RETIRE` |
+| watchdog (cron/poller) | **absent** | §4 installed; dry-run passed |
+| heartbeat signal | convention only, one tag | §1 tag pushed each ≤ 72 h |
+| hold mechanism | **absent** | §2 implemented; one hold→expiry→fire survived |
+| disarm / retire | **absent** | §3 files exist (empty ok) |
 | trustees | placeholders `T1–T3` | 3 fingerprints, 2-of-3, calendars set |
 | legal (salvage) | **absent** | one opinion, one entity, one bank path |
-| fail mode | **fail-open** (3 fetches / 24 h span) | §4.3; printed on every `check` |
+| fail mode | **undecided** | §4.3 chosen and written into the cron |
 
 Until the "watchdog" and "trustees" rows are done, the switch is a *document*.
 That is a legitimate state. It is not a safe state to leave half-armed: a cron
@@ -140,12 +140,6 @@ mirrors, bundles, and three trustees guarantee it.
 
 ### 4.1 What it is
 
-The reference implementation is `deadman/watchdog.py` (stdlib only; runs before
-anyone needs it to, and after): `beat`, `status`, `check [--act]`, `selftest`,
-`install`.  Its contract is this file — when the two disagree, this file wins
-and the script is the bug.  `selftest` exercises the eight trigger scenarios
-below against throwaway repositories and must print `8/8 passed`.
-
 A 20-line script plus a scheduler, on a host that is **not** the operator's
 laptop and **not** the operator's home network. Two independent copies, on
 different providers (one may be a trustee's phone with a scheduled SSH
@@ -218,7 +212,7 @@ old key after the next heartbeat. Never rotate and go silent in the same window.
 
 > You are one of three. Two of you are enough.
 >
-> **You hold:** `onepiece.bundle` (sha256 `651d19d7…`), the operator's signing
+> **You hold:** `onepiece.bundle` (sha256 `370467dc…`), the operator's signing
 > key fingerprint, and the alarm dates below. You do **not** hold the operator's
 > private key, and you are not asked to vouch for the operator's honesty.
 >
@@ -252,21 +246,12 @@ bundle-sha256 | channels | signature`. Names are optional; fingerprints are not.
 ## 6. Six dry runs, cheapest first
 
 1. **Manifest** — fresh clone from the remote, `sha256sum -c` → all OK.
-   *(passed: 38/38 at the tip, 35/35 at the tag)*
+   *(already passed: 36/36 at the tip, 35/35 at the tag)*
 2. **Lean** — `lean Quotient.lean` → the two axiom lines. *(passed)*
 3. **Bundle** — `git bundle verify lighthouse.bundle`, then clone **the bundle**
-   (offline, different directory) → checks out `lighthouse`, same manifest count.
-   *(passed: 37/37)*
-4. **Patch only** — clone of `main`, then
-   `git -c core.autocrlf=false am --keep-cr lighthouse.patch`.  Both flags are
-   load-bearing on Windows: with the default `autocrlf=true`, `am` stores LF
-   blobs but writes CRLF into the worktree, so every second file fails its
-   hash while `git status` stays clean; and without `--keep-cr`, `am`'s
-   mailinfo strips the CRs that several committed blobs carry, so the
-   `deadman` tree differs from the branch's.  Expected: `deadman` tree hash
-   equals the branch's.
-   *(passed; this route caught both the CRLF blobs and the autocrlf interaction —
-   see `RELEASE.md`)*
+   (offline, different directory) → same tag, same manifest count.
+4. **Patch only** — fresh `git init`, apply `onepiece.patch` after
+   `lighthouse.patch` → the sealed branch reconstructs with the same sha256.
 5. **Negative timer** — pretend to miss one heartbeat: let the clock pass 96 h
    with no new tag, confirm the watchdog fires, confirm a *later* tag does not
    un-fire it, record the delay between fire and push.
@@ -287,8 +272,6 @@ installing the watchdog on the host that matters, and write the dates into
 |---|---|---|
 | every **≤ 60 h** | heartbeat | `git tag -a heartbeat-$(date -u +%Y-%m-%dT%H%M) -m "alive"; git push origin --tags` |
 | before any trip > 60 h | hold | add `hold_until: <return+7d>` to the heartbeat message |
-| as needed (deterrent) | intent marker (Tier 1) | push updated `lighthouse` + annotated `intent-YYYY-MM-DD` + refreshed bundle/patch; never opens `onepiece` |
-| as needed (declared escalation) | Tier 1.5 declared intent | merge work + `STATUS.md` + annotated `intent2-YYYY-MM-DD` + refreshed bundle/patch; never opens `onepiece` |
 | every **≤ 13 days** | reply to trustees | one line to T1; T1 relays |
 | weekly, automated | verify the watchdog ran | the cron's log line, not the absence of an alarm |
 | quarterly | verify a bundle on a machine that never saw the repo | `git bundle verify` + `sha256sum -c` |
@@ -304,17 +287,14 @@ in that order.
 
 | # | decision | default if unstated | closes |
 |---|---|---|---|
-| A1 | heartbeat channel: public tags vs private repo vs signed beacon | **public tags** (ratified 2026-12-11) | §1 trade-off |
-| A2 | fail mode when unreachable | **fail-open, 3 fetches / ≥24 h** (ratified 2026-12-11) | §4.3 |
-| A3 | holds allowed at all? max length | **yes, 30 d** (ratified) | §2 |
-| A4 | who may create tags after a compromise | **operator only** (ratified; enable tag protection on the remote) | §2.4 |
-| A5 | trustees: identities, 2-of-3 vs 2-of-4, replacement rule | 3, 2-of-3, rotate by seal — **open: names** | §5 |
-| A6 | does contingency *require* trustees, or may the watchdog publish the plan too? | **trustees only** (ratified: watchdog runs with `--act`, without `--allow-contingency`) | §4.1 |
-| A7 | `DISARM.md` renewal limit | **3** (ratified) | §3 |
-| A8 | treasure paragraph in the announcement at continuity? | **in** (ratified; bracketed and deletable) | `ANNOUNCE.md` |
-
-Only **A5 (names)** remains open.  A1–A4 and A6–A8 are ratified as of
-2026-12-11 and are in force.
+| A1 | heartbeat channel: public tags vs private repo vs signed beacon | public tags | §1 trade-off |
+| A2 | fail mode when unreachable | fail-open, 3 fetches/24 h | §4.3 |
+| A3 | holds allowed at all? max length | yes, 30 d | §2 |
+| A4 | who may create tags after a compromise | operator only | §2.4 |
+| A5 | trustees: identities, 2-of-3 vs 2-of-4, replacement rule | 3, 2-of-3, rotate by seal | §5 |
+| A6 | does contingency *require* trustees, or may the watchdog publish the plan too? | trustees only | §4.1 |
+| A7 | `DISARM.md` renewal limit (how many times before trustees must ask) | 3 | §3 |
+| A8 | is the announcement's treasure paragraph in or out at continuity? | in | `ANNOUNCE.md` |
 
 The switch is safe to leave published while these are open; it is not safe to
 *arm* the watchdog with A2 and A5 open.
