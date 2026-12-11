@@ -15,7 +15,7 @@ and no conversation history.
 
 | component | state | what "done" looks like |
 |---|---|---|
-| payload (`lighthouse`) | **published** | tag verifies 35/35; branch tip 37/37 |
+| payload (`lighthouse`) | **published** | tag verifies 35/35; branch tip 38/38 |
 | sealed plan (`onepiece`) | **sealed**, in 3 bundles | trustees confirm receipt + hash |
 | watchdog (cron/poller) | **absent** | §4 installed; dry-run passed |
 | heartbeat signal | convention only, one tag | §1 tag pushed each ≤ 72 h |
@@ -246,7 +246,7 @@ bundle-sha256 | channels | signature`. Names are optional; fingerprints are not.
 ## 6. Six dry runs, cheapest first
 
 1. **Manifest** — fresh clone from the remote, `sha256sum -c` → all OK.
-   *(passed: 37/37 at the tip, 35/35 at the tag)*
+   *(passed: 38/38 at the tip, 35/35 at the tag)*
 2. **Lean** — `lean Quotient.lean` → the two axiom lines. *(passed)*
 3. **Bundle** — `git bundle verify lighthouse.bundle`, then clone **the bundle**
    (offline, different directory) → checks out `lighthouse`, same manifest count.

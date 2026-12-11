@@ -95,6 +95,8 @@ deadman/
   lab/                      everything that produced §1(a) and §1(c)
     go.py                   one-word verbs, no flags: check corpus scan
                             prefix key
+    rfc6979lab/derive.py    closed form: 2**bits(r) HMAC chains recover d
+                            from one signature, no ECDLP / SAT / lattice
     rfc6979lab/             package: crypto, corpus, circuit, sha256_cnf,
                             hnp, bench, real_corpus + FLAGS/NOTES/REAL_CORPUS
     bench_nonce_compare.py  Unified_SAT vs CaDiCaL on the same CNF
