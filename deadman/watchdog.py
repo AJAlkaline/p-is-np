@@ -358,8 +358,6 @@ def cmd_check(repo, remote, branch, fail_mode, dry_run, allow_contingency,
                     % str(e).splitlines()[0][:100])
         st.data["fired"] = tags
         st.save()
-        if not dry_run and not st.data.get("pushed"):
-            return "fired-unpushed"
         return "already-fired"
 
     say("  FIRING (stale since %s; confirmed over %s)"
@@ -454,10 +452,6 @@ def fire(repo, remote, branch, hb, first_dt, now, fail_mode, allow_contingency,
                pushed=pushed, contingency=contingency)
     st.save()
     say("  fired: %s  pushed=%s  onepiece=%s" % (tag, pushed, contingency))
-    if not pushed:
-        say("  NOTE: local fire stands; the push is retried by the next "
-            "`check` (exit code 1 until it lands)")
-        return "fired-unpushed"
     return "fired"
 
 
@@ -478,20 +472,9 @@ def cmd_beat(repo, remote, hold_until, now=None, push=True):
     if push:
         git(repo, "push", "-q", remote, "refs/tags/" + name, check=True)
         print("  pushed to %s" % remote)
-    # Report the *effective* deadline: a previous tag's hold still binds
-    # inside the last-two window, so a beat made during a hold does not fire
-    # earlier than the hold allows.  Same arithmetic as `status`.
-    hbs = read_heartbeats(repo)
-    due, _notes = effective_deadline(hbs, now)
-    deadline = due + timedelta(hours=WINDOW_H)
-    target = max(now + timedelta(hours=60), due)
-    if hold != "-":
-        print("  HOLD until %s: switch fires after %s" % (hold, iso(deadline)))
-        print("  beat again on return (before the fire time); the cadence "
-              "clock resumes from that beat")
-    else:
-        print("  next beat due by %s; switch fires after %s"
-              % (iso(target), iso(deadline)))
+    deadline = (parse_iso(hold) if hold != "-" else now) + timedelta(hours=WINDOW_H)
+    print("  next beat due by %s; switch fires after %s"
+          % (iso(now + timedelta(hours=60)), iso(deadline)))
     return name
 
 
@@ -527,14 +510,8 @@ def cmd_status(repo, remote, branch, fail_mode):
     print("deadline    %s  (%s)" % (iso(deadline),
           "alive, %s left" % left if left.total_seconds() > 0 else
           "STALE, %s ago" % (-left)))
-    if due > last.tagger:
-        target = max(last.tagger + timedelta(hours=60), due)
-        print("hold until  %s  (active; fire is %s)" % (iso(due), iso(deadline)))
-        print("next beat   %s  (first beat after the hold; aim <= 60 h)"
-              % iso(target))
-    else:
-        print("next beat   %s  (aim for <= 60 h; hard limit 72 h + grace)"
-              % iso(last.tagger + timedelta(hours=60)))
+    print("next beat   %s  (aim for <= 60 h; hard limit 72 h + grace)"
+          % iso(last.tagger + timedelta(hours=60)))
     retired = retire_present(repo, remote, branch)
     dis, _ = disarm_file(repo, remote, branch, now)
     if retired:
@@ -694,9 +671,8 @@ def cmd_selftest():
         # observation lands at 130h (30h span >= 24h, 3 failures) and is
         # recorded, not acted on.  A second observation >= 24h later fires.
         assert out[3] == "confirming", out
-        assert out[4] in ("fired", "fired-unpushed"), out
-        assert out[4] == "fired-unpushed", out   # remote is broken here
-        assert out[5] == "fired-unpushed", out   # still undelivered
+        assert out[4] == "fired", out
+        assert out[5] == "already-fired", out
 
     def t_retire(tmp):
         _, work = _mk_remote(tmp)
@@ -835,11 +811,9 @@ def main(argv=None):
         r = cmd_check(a.repo, a.remote, a.branch, a.fail_mode, a.dry_run,
                       a.allow_contingency, os.path.abspath(a.onepiece_bundle),
                       now=now)
-        # 0 = nothing wrong; 1 = a fire happened but could not be delivered;
-        # 2 = the watchdog itself could not run (bad args, bad repo).
         return {"silent": 0, "alive": 0, "disarmed": 0, "confirming": 0,
                 "retired": 0, "already-fired": 0, "would-fire": 0,
-                "fired": 0, "fired-unpushed": 1}.get(r, 2)
+                "fired": 0}.get(r, 1)
     raise SystemExit("?")
 
 

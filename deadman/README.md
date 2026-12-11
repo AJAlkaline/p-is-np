@@ -84,6 +84,8 @@ deadman/
   VERIFY.md                 reproduction sheet, expected outputs, runtimes
   MANIFEST.sha256           sha256 of every file below (this dir), sorted
   PUSH.sh                   the three commands that execute a release
+  watchdog.py               the timer: beat / status / check / selftest /
+                            install; 8/8 trigger tests; fail-open
   LICENSE                   same licence as the repository root
 
   proof/

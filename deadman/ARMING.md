@@ -17,13 +17,13 @@ and no conversation history.
 |---|---|---|
 | payload (`lighthouse`) | **published** | tag verifies 35/35; branch tip 38/38 |
 | sealed plan (`onepiece`) | **sealed**, in 3 bundles | trustees confirm receipt + hash |
-| watchdog (cron/poller) | **absent** | §4 installed; dry-run passed |
-| heartbeat signal | convention only, one tag | §1 tag pushed each ≤ 72 h |
-| hold mechanism | **absent** | §2 implemented; one hold→expiry→fire survived |
-| disarm / retire | **absent** | §3 files exist (empty ok) |
+| watchdog (cron/poller) | **installed** (this host) + reference impl `watchdog.py` | §4; `watchdog.py selftest` 8/8 |
+| heartbeat signal | **live**: T0 = 2026-12-11 | §1 tag pushed each ≤ 72 h |
+| hold mechanism | **implemented** | §2; selftest case `hold postpones the deadline` |
+| disarm / retire | **implemented** | §3; selftest cases `DISARM`, `RETIRE` |
 | trustees | placeholders `T1–T3` | 3 fingerprints, 2-of-3, calendars set |
 | legal (salvage) | **absent** | one opinion, one entity, one bank path |
-| fail mode | **undecided** | §4.3 chosen and written into the cron |
+| fail mode | **fail-open** (3 fetches / 24 h span) | §4.3; printed on every `check` |
 
 Until the "watchdog" and "trustees" rows are done, the switch is a *document*.
 That is a legitimate state. It is not a safe state to leave half-armed: a cron
@@ -139,6 +139,12 @@ mirrors, bundles, and three trustees guarantee it.
 ## 4. The watchdog
 
 ### 4.1 What it is
+
+The reference implementation is `deadman/watchdog.py` (stdlib only; runs before
+anyone needs it to, and after): `beat`, `status`, `check [--act]`, `selftest`,
+`install`.  Its contract is this file — when the two disagree, this file wins
+and the script is the bug.  `selftest` exercises the eight trigger scenarios
+below against throwaway repositories and must print `8/8 passed`.
 
 A 20-line script plus a scheduler, on a host that is **not** the operator's
 laptop and **not** the operator's home network. Two independent copies, on
@@ -293,14 +299,17 @@ in that order.
 
 | # | decision | default if unstated | closes |
 |---|---|---|---|
-| A1 | heartbeat channel: public tags vs private repo vs signed beacon | public tags | §1 trade-off |
-| A2 | fail mode when unreachable | fail-open, 3 fetches/24 h | §4.3 |
-| A3 | holds allowed at all? max length | yes, 30 d | §2 |
-| A4 | who may create tags after a compromise | operator only | §2.4 |
-| A5 | trustees: identities, 2-of-3 vs 2-of-4, replacement rule | 3, 2-of-3, rotate by seal | §5 |
-| A6 | does contingency *require* trustees, or may the watchdog publish the plan too? | trustees only | §4.1 |
-| A7 | `DISARM.md` renewal limit (how many times before trustees must ask) | 3 | §3 |
-| A8 | is the announcement's treasure paragraph in or out at continuity? | in | `ANNOUNCE.md` |
+| A1 | heartbeat channel: public tags vs private repo vs signed beacon | **public tags** (ratified 2026-12-11) | §1 trade-off |
+| A2 | fail mode when unreachable | **fail-open, 3 fetches / ≥24 h** (ratified 2026-12-11) | §4.3 |
+| A3 | holds allowed at all? max length | **yes, 30 d** (ratified) | §2 |
+| A4 | who may create tags after a compromise | **operator only** (ratified; enable tag protection on the remote) | §2.4 |
+| A5 | trustees: identities, 2-of-3 vs 2-of-4, replacement rule | 3, 2-of-3, rotate by seal — **open: names** | §5 |
+| A6 | does contingency *require* trustees, or may the watchdog publish the plan too? | **trustees only** (ratified: watchdog runs with `--act`, without `--allow-contingency`) | §4.1 |
+| A7 | `DISARM.md` renewal limit | **3** (ratified) | §3 |
+| A8 | treasure paragraph in the announcement at continuity? | **in** (ratified; bracketed and deletable) | `ANNOUNCE.md` |
+
+Only **A5 (names)** remains open.  A1–A4 and A6–A8 are ratified as of
+2026-12-11 and are in force.
 
 The switch is safe to leave published while these are open; it is not safe to
 *arm* the watchdog with A2 and A5 open.
