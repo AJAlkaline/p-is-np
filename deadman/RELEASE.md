@@ -73,14 +73,21 @@ worktree:
 1. **Remote clone** (`git clone -b lighthouse ...`) → `sha256sum -c` 37/37.
 2. **Bundle clone** (`git clone lighthouse.bundle`) → checks out `lighthouse`,
    37/37; `git bundle verify` reports a complete history.
-3. **Patch only** (fresh clone of `main`, `git am lighthouse.patch`) → the
-   `deadman` tree hash equals the branch's, 37/37.
+3. **Patch only** (fresh clone of `main`,
+   `git -c core.autocrlf=false am lighthouse.patch`) → the `deadman` tree hash
+   equals the branch's, 37/37.  Without the flag, `am` stores LF and writes CRLF;
+   the tree still matches but the checkout does not, which is a failure mode
+   worth knowing about because `git status` calls it clean.
 4. **Sealed bundle** (`git clone onepiece.bundle`) → lands on the sealed commit
    with `onepiece/PLAN.md` present; the payload manifest it carries verifies
    35/35.
 
-Route 3 originally failed for `README.md` and `SWITCH.md`: the arming edit had
-written CRLF, so worktree hashes did not survive a patch application even though
-the blobs were self-consistent. Both files are now LF, the manifest is
-regenerated, and patch-only stays a required dry run (`ARMING.md` §6) precisely
-because it caught what the other three could not.
+Route 3 failed twice, for two different reasons, and both are worth keeping.
+First, the arming edit had written CRLF into `README.md` and `SWITCH.md`; the
+blobs were self-consistent but the worktree was not what the manifest described,
+so the files were normalised and the manifest regenerated. Second, and subtler,
+`git am` under the Windows default `core.autocrlf=true` stored the patch's LF
+into the index while writing CRLF into the worktree — tree hash equal, checkout
+hash wrong, `git status` clean. The recipe therefore carries the flag, and
+patch-only remains a required dry run (`ARMING.md` §6) precisely because it
+catches what clone, bundle and remote-clone cannot.
