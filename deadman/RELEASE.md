@@ -14,8 +14,8 @@ payload, this is the receipt that it left the machine.
 | branch `lighthouse` | public | tip = payload commit + this record |
 
 `MANIFEST.sha256` at the **tag** covers 35 files (the payload). At the commit
-that adds this file it covers 36; the arming commit adds `ARMING.md`, so the tip
-covers 37. Each manifest verifies within its own commit; `sha256sum -c` is the
+that adds this file it covers 36; the arming commit adds `ARMING.md` (37), and the
+inversion commit adds `lab/rfc6979lab/derive.py`, so the tip covers 38. Each manifest verifies within its own commit; `sha256sum -c` is the
 test, and `git describe` tells you which one you are holding.
 
 ## Sealed ref
@@ -70,12 +70,12 @@ the two differ, the difference is the message; if they do not, the silence is.
 Four independent routes, run against the public state rather than this machine's
 worktree:
 
-1. **Remote clone** (`git clone -b lighthouse ...`) → `sha256sum -c` 37/37.
+1. **Remote clone** (`git clone -b lighthouse ...`) → `sha256sum -c` 38/38.
 2. **Bundle clone** (`git clone lighthouse.bundle`) → checks out `lighthouse`,
-   37/37; `git bundle verify` reports a complete history.
+   38/38; `git bundle verify` reports a complete history.
 3. **Patch only** (fresh clone of `main`,
    `git -c core.autocrlf=false am lighthouse.patch`) → the `deadman` tree hash
-   equals the branch's, 37/37.  Without the flag, `am` stores LF and writes CRLF;
+   equals the branch's, 38/38.  Without the flag, `am` stores LF and writes CRLF;
    the tree still matches but the checkout does not, which is a failure mode
    worth knowing about because `git status` calls it clean.
 4. **Sealed bundle** (`git clone onepiece.bundle`) → lands on the sealed commit

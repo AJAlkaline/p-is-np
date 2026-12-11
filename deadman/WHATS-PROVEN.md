@@ -42,6 +42,7 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | B11 | Aliasing is demo-able in closed form | keys `d`, `d+2^31` share nonces at `r ≤ 15`; one message → `k = r t/(s₂−s₁)` → both keys, no solver | `r=16` breaking the alias (it does) |
 | B12 | HNP frontier on synthetic full-round corpus | `ell·m ≈ 480`: 80×6 ok, 64×6 fail, 64×8 ok, 96×4/5 fail, 96×6 ok | recovery outside the band |
 | B13 | Synthetic corpus is internally consistent | `go.py check`: circuit × 3 cores + lattice all recover the planted key | any "NO" in that output |
+| B14 | **Closed-form recovery below 16 rounds** | `lab/rfc6979lab/derive.py`: `2**bits(r)` HMAC chains, no ECDLP, no SAT, no lattice. r=2,4,8 recover the planted key exactly in 0.6 s (2^8 classes, 2.7 ms/class pure Python); r=9 verified on its class (full scan = 2^32 chains) | a round count with an easier method, or a r=9 recovery slower than 2^32 chains by any method that avoids ECDLP |
 
 ## C. Derived on paper (`proof/QUOTIENT.md`, plus §3 of `README.md`)
 
@@ -54,6 +55,7 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | C5 | `¬OWF` is strictly weaker than `P=NP` (Pessiland is compatible); `OWF ⇒ PRG` (HILL) makes "lossy ⇒ hard" a theorem, not a hope | corrects an earlier over-claim |
 | C6 | `rank(f∘g) ≤ min(rank f, rank g)`; public-key hashing cannot *create* slack | gives the interface calculus used in B1–B12 |
 | C7 | One-wayness ⇔ the live-prefix fraction falls too slowly in every polynomial order | the "pruning profile" formulation |
+| C8 | Once the nonce is known the signature is an *affine bijection* of the key: `d = (s k − z)/r`; so the hash contributes only its **image size**, and recovery costs `2^rank` hash chains — arithmetic pays nothing | one line of algebra; makes B14's cost law exact |
 
 ## D. Refuted by us (kept because they were believed here first)
 
@@ -80,9 +82,12 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | E4 | **HD alias pairs** — with 32 visible bits, ~2^16 derived children contain an alias pair w.p. ≈ 0.6, and such a pair leaks the *parent* private key | an implementation bug of this shape is recoverable in closed form | a counterexample with a *hard* section despite the alias |
 | E5 | **The corpus signer is honest** (not a puzzle) | every structural hypothesis about it fails; only its metadata is unusual | one verified non-canonical signature |
 
-E1 is `P = NP` restated and is therefore not a claim to be "believed"; E2 is
-the only crisp numerical prediction in the set and `VERIFY.md` §3 gives the
-experiment that tests it.
+| E6 | **Quotient-inversion law** — one signature recovers the key at cost exactly `2^bits(r)` hash chains: `bits(r) = 8` for `1≤r≤8`, `32(r−8)` for `9≤r≤16`, `256` above; nothing avoiding ECDLP does better | `derive.py` at every `r`; a method beating it at `r=10` (below `2^64`) would mean structure beyond the read cutoff | a `r=10` recovery in « 2^64 chains |
+
+E1 is `P = NP` restated and is therefore not a claim to be "believed".  E2 and
+E6 are the crisp numerical predictions; `VERIFY.md` §3 tests E2, and B14
+already tests E6 at the low end (the predictions are *measured*, not
+conjectured, for `r ≤ 9` — only the extrapolation to `r = 10` is a bet).
 
 ## F. Open (not claimed, not refuted)
 
