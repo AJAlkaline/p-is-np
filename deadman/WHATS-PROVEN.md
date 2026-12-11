@@ -43,6 +43,7 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | B12 | HNP frontier on synthetic full-round corpus | `ell·m ≈ 480`: 80×6 ok, 64×6 fail, 64×8 ok, 96×4/5 fail, 96×6 ok | recovery outside the band |
 | B13 | Synthetic corpus is internally consistent | `go.py check`: circuit × 3 cores + lattice all recover the planted key | any "NO" in that output |
 | B14 | **Closed-form recovery below 16 rounds** | `lab/rfc6979lab/derive.py`: `2**bits(r)` HMAC chains, no ECDLP, no SAT, no lattice; reads a `corpus.save` directory (params auto-detected from `meta.json`, planted key used to seed) or a bare JSONL of `r,s,z`, with `--verify-all` scoring `d` on every row. r=2,4,8 recover the planted key exactly in 0.6 s (2^8 classes, 2.7 ms/class pure Python); r=9 verified on its class (full scan = 2^32 chains) | a round count with an easier method, or a r=9 recovery slower than 2^32 chains by any method that avoids ECDLP |
+| B15 | **The three engines are one equation** | `lab/rfc6979lab/hybrid.py`: scan, lattice and SAT all decide `Phi(v)=v` (or a leak-inequality on it); dispatch = min of three cost laws; every candidate verified by a *different* engine costs O(1) | a corpus solved faster by a composition than by its cheapest single handle |
 
 ## C. Derived on paper (`proof/QUOTIENT.md`, plus §3 of `README.md`)
 
@@ -55,6 +56,7 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | C5 | `¬OWF` is strictly weaker than `P=NP` (Pessiland is compatible); `OWF ⇒ PRG` (HILL) makes "lossy ⇒ hard" a theorem, not a hope | corrects an earlier over-claim |
 | C6 | `rank(f∘g) ≤ min(rank f, rank g)`; public-key hashing cannot *create* slack | gives the interface calculus used in B1–B12 |
 | C7 | One-wayness ⇔ the live-prefix fraction falls too slowly in every polynomial order | the "pruning profile" formulation |
+| C9 | **Verification is O(hits), not O(m)**: m signatures multiply a scan only by the O(1) candidates a scan produces, so extra evidence is free in the inner loop and linear in the tail | one line; the m=2..96 tables confirm it |
 | C8 | Once the nonce is known the signature is an *affine bijection* of the key: `d = (s k − z)/r`; so the hash contributes only its **image size**, and recovery costs `2^rank` hash chains — arithmetic pays nothing | one line of algebra; makes B14's cost law exact |
 
 ## D. Refuted by us (kept because they were believed here first)
@@ -70,6 +72,7 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | D7 | "The amplifier chart shows subpolynomial SAT" | B8/B10: bounded range (0–24 free), two censored points, and a 32-bit ceiling; also 1,030 conflicts vs 1.7 M clauses — hidden by wall-clock |
 | D8 | "`sha256` core at `r=2` is a weak cipher" | measurements are *preimage* difficulty of a padded message: `r=2` solve is 0.13 s but `d` is not determined (collision-rich), `r=16`+ changes regime |
 | D9 | "The corpus key is recoverable by a leak we found" | B1–B6 + D-null scans: **no key**. See §F |
+| D11 | "SAT is the cheaper class scanner" (our hope, 2026-12-11) | lane probe: one fully-pinned class needs >3000 conflicts / >275 s at r=9, r=10; a GPU enumerates all 2**32 classes in ~13 ms.  SAT may win *asymptotically*, not with this encoder -- so E7 is a claim about a purpose-built CNF, not this one |
 | D10 | "`conv-A` is the corpus convention" | the fingerprints (100% low-S, 100% low-R) select `libsecp`; `conv-A` with fixed zero data cannot produce either rate |
 
 ## E. Conjectured (named, with schedules)
@@ -82,6 +85,7 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | E4 | **HD alias pairs** — with 32 visible bits, ~2^16 derived children contain an alias pair w.p. ≈ 0.6, and such a pair leaks the *parent* private key | an implementation bug of this shape is recoverable in closed form | a counterexample with a *hard* section despite the alias |
 | E5 | **The corpus signer is honest** (not a puzzle) | every structural hypothesis about it fails; only its metadata is unusual | one verified non-canonical signature |
 | E6 | **Quotient-inversion law** — one signature recovers the key at cost exactly `2^bits(r)` hash chains, `bits(r) = 8` (1≤r≤8), `32(r−8)` (9≤r≤16), `256` (r≥16); nothing avoiding ECDLP does better | recovery costs `2^bits(r)` chains at every `r` (verified r≤9 by `derive.py`) | an `r=10` recovery under `2^64` chains, or any `r` with a cheaper non-ECDLP route |
+| E7 | **Class exponent** -- on a purpose-built fixed-point CNF, SAT time for the class problem is `T0*2^(alpha*b)` with `alpha <= 0.30`, so SAT beats bitsliced enumeration from `r=10` when a GPU-farm scan is not available | r=10 lane solves in < 10 d single-core (α≤0.30, T0≤1500 s); r=11 in < 1 y | r=10 lane > 10 d at 10 000 conflicts/h; or a probe where conflicts grow *faster* than 2^(0.3 b) |
 
 E1 is `P = NP` restated and is therefore not a claim to be "believed".  E2 and
 E6 are the crisp numerical predictions; `VERIFY.md` §3 tests E2, and B14
@@ -111,3 +115,11 @@ conjectured, for `r ≤ 9` — only the extrapolation to `r = 10` is a bet).
   result is the *absence* of a lattice-visible defect, which is a weaker
   and more useful statement than a defect.
 * Any practical break of secp256k1, SHA-256, or Bitcoin.
+
+* The hybrid's three engines share one unknown (`v`, the visible class).  That
+  is why they dispatch and verify rather than multiply work: a leak fixes
+  `k_i`'s prefix (lattice), a round count fixes `v`'s size (scan), and a
+  purpose-built CNF would search `v` directly.  The *real corpus* supplies
+  none of the three handles -- no leak, 64 rounds, no encoder for 2**256 -- so
+  the hybrid's verdict there is `unknown`, which is the same null the audit
+  reports, now with a reason.
