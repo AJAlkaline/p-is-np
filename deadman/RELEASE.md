@@ -13,10 +13,10 @@ payload, this is the receipt that it left the machine.
 | `heartbeat-2026-12-10` | lightweight tag | same commit; first cadence mark |
 | branch `lighthouse` | public | tip = payload commit + this record |
 
-`MANIFEST.sha256` at the **tag** covers 35 files (the payload). At the
-**branch tip** it covers 36 (payload + this file). Both verify within their own
-commit; `sha256sum -c` is the test, and `git describe` tells you which you are
-holding.
+`MANIFEST.sha256` at the **tag** covers 35 files (the payload). At the commit
+that adds this file it covers 36; the arming commit adds `ARMING.md`, so the tip
+covers 37. Each manifest verifies within its own commit; `sha256sum -c` is the
+test, and `git describe` tells you which one you are holding.
 
 ## Sealed ref
 
@@ -25,7 +25,7 @@ holding.
 | branch | `onepiece` (not pushed, not tagged) |
 | commit | `3b747deee972d2f4a45fe077f519a6595ccadac8` |
 | contents | `onepiece/PLAN.md` (187 lines), `onepiece/README.md` (24 lines) |
-| artifact | `onepiece.bundle`, sha256 `370467dc606702257d28603dde860a18815b8c3a122c23249311845f7c294b5f` |
+| artifact | `onepiece.bundle`, sha256 `651d19d7a82cd4dc94cc416bbb9d0a003ca8533009e57ac7ab7aa024f49b8a61` |
 | artifact | `onepiece.patch`, sha256 `76adaecce033b330aab2e5fbd04214e6c2ef7445f85db48ee4bc6a0eedc6e1c6` |
 | opening | contingency step 6 — `SWITCH.md` §4 and §11 |
 
@@ -35,7 +35,7 @@ required to check the payload.
 
 ## Verified from a clone of the remote
 
-* `MANIFEST.sha256` — 35/35 OK, 0 failed.
+* `MANIFEST.sha256` — 35/35 at the tag; 37/37 at the tip after arming.
 * `proof/Quotient.lean` — `witness_from_decisions` → `[propext, Quot.sound]`;
   `witnessOf_spec` → `[Classical.choice]`.
 * `lab` — `real_corpus verify --sample 8` → `verify XQ parity 0: 8/8`.
@@ -64,3 +64,23 @@ Publishing the switch before it is needed costs nothing and buys the one thing
 a dead-man's switch cannot buy at trigger time: a *baseline*. A reader who finds
 `lighthouse` on the day it fires can compare it with the day it was armed. If
 the two differ, the difference is the message; if they do not, the silence is.
+
+## Re-verification (after arming, 2026-12-10)
+
+Four independent routes, run against the public state rather than this machine's
+worktree:
+
+1. **Remote clone** (`git clone -b lighthouse ...`) → `sha256sum -c` 37/37.
+2. **Bundle clone** (`git clone lighthouse.bundle`) → checks out `lighthouse`,
+   37/37; `git bundle verify` reports a complete history.
+3. **Patch only** (fresh clone of `main`, `git am lighthouse.patch`) → the
+   `deadman` tree hash equals the branch's, 37/37.
+4. **Sealed bundle** (`git clone onepiece.bundle`) → lands on the sealed commit
+   with `onepiece/PLAN.md` present; the payload manifest it carries verifies
+   35/35.
+
+Route 3 originally failed for `README.md` and `SWITCH.md`: the arming edit had
+written CRLF, so worktree hashes did not survive a patch application even though
+the blobs were self-consistent. Both files are now LF, the manifest is
+regenerated, and patch-only stays a required dry run (`ARMING.md` §6) precisely
+because it caught what the other three could not.

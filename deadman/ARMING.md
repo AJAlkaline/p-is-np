@@ -15,7 +15,7 @@ and no conversation history.
 
 | component | state | what "done" looks like |
 |---|---|---|
-| payload (`lighthouse`) | **published** | tag verifies 35/35; branch tip 36+/36 |
+| payload (`lighthouse`) | **published** | tag verifies 35/35; branch tip 37/37 |
 | sealed plan (`onepiece`) | **sealed**, in 3 bundles | trustees confirm receipt + hash |
 | watchdog (cron/poller) | **absent** | §4 installed; dry-run passed |
 | heartbeat signal | convention only, one tag | §1 tag pushed each ≤ 72 h |
@@ -212,7 +212,7 @@ old key after the next heartbeat. Never rotate and go silent in the same window.
 
 > You are one of three. Two of you are enough.
 >
-> **You hold:** `onepiece.bundle` (sha256 `370467dc…`), the operator's signing
+> **You hold:** `onepiece.bundle` (sha256 `651d19d7…`), the operator's signing
 > key fingerprint, and the alarm dates below. You do **not** hold the operator's
 > private key, and you are not asked to vouch for the operator's honesty.
 >
@@ -246,12 +246,14 @@ bundle-sha256 | channels | signature`. Names are optional; fingerprints are not.
 ## 6. Six dry runs, cheapest first
 
 1. **Manifest** — fresh clone from the remote, `sha256sum -c` → all OK.
-   *(already passed: 36/36 at the tip, 35/35 at the tag)*
+   *(passed: 37/37 at the tip, 35/35 at the tag)*
 2. **Lean** — `lean Quotient.lean` → the two axiom lines. *(passed)*
 3. **Bundle** — `git bundle verify lighthouse.bundle`, then clone **the bundle**
-   (offline, different directory) → same tag, same manifest count.
-4. **Patch only** — fresh `git init`, apply `onepiece.patch` after
-   `lighthouse.patch` → the sealed branch reconstructs with the same sha256.
+   (offline, different directory) → checks out `lighthouse`, same manifest count.
+   *(passed: 37/37)*
+4. **Patch only** — clone of `main`, `git am lighthouse.patch` → the `deadman`
+   tree hash equals the branch's. *(passed: 37/37; this is the run that caught
+   the CRLF defect described in `RELEASE.md`)*
 5. **Negative timer** — pretend to miss one heartbeat: let the clock pass 96 h
    with no new tag, confirm the watchdog fires, confirm a *later* tag does not
    un-fire it, record the delay between fire and push.
