@@ -62,7 +62,8 @@ def visible_bits(core: str, rounds: int, counter_bits: int = 0) -> int:
 def load_state():
     st = dict(alpha=0.30, T0=T0_PINNED, source="provisional (probe pending)",
               rows=None)
-    for name in ("hybrid_alpha.json", "hybrid_alpha_r10.json"):
+    for name in ("hybrid_alpha.json", "hybrid_alpha_r10b.json",
+                 "hybrid_alpha_r10.json"):
         p = os.path.join(ANALYSIS, name)
         if not os.path.exists(p):
             continue
