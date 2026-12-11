@@ -30,6 +30,10 @@ fallback if the beacon host disappears.
 
 * Each heartbeat replaces the beacon body with the current UTC timestamp and a
   signature from ⟨`key:` short fingerprint⟩.
+* The local fallback is an **annotated** tag `heartbeat-YYYY-MM-DDTHHMM` whose
+  message is machine-read (`alive` / `utc:` / `hold_until:`).  Lightweight tags
+  carry no tagger date and are not heartbeats.  Exact format, hold semantics,
+  disarm/retire files and the trustee job text: `ARMING.md` §1–§5.
 * A heartbeat is *fresh* if `now − beacon_ts < 72 h + 24 h`.
 * The timer is armed from the **last** heartbeat, not from a fixed date, so
   travel and outages do not accumulate.
@@ -46,6 +50,11 @@ fallback if the beacon host disappears.
 Both automated and human paths require the *same* two signals: (i) the
 heartbeat tag is older than its deadline, **and** (ii) the beacon is stale.
 One channel dying is not evidence of anything.
+
+Mechanically, "stale" means observed stale twice, ≥ 24 h apart, by different
+scheduled runs (the `state.confirm` file in `ARMING.md` §4.1); and "unreachable"
+has its own decision, the **fail mode**, recorded in `ARMING.md` §4.3.  An
+unstated fail mode is one chosen by the router.
 
 ## 4. Release procedure (no edits at release time)
 

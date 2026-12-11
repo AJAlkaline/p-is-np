@@ -78,6 +78,9 @@ deadman/
   WHATS-PROVEN.md           claims ledger: proved / measured / derived /
                             refuted-by-us / conjectured / open
   SWITCH.md                 trigger spec, mirrors, trustees, revocation
+  ARMING.md                 published vs armed; heartbeat tag format,
+                            hold / disarm / retire, the trustee job text,
+                            the six dry runs, the calendar
   VERIFY.md                 reproduction sheet, expected outputs, runtimes
   MANIFEST.sha256           sha256 of every file below (this dir), sorted
   PUSH.sh                   the three commands that execute a release
