@@ -98,7 +98,9 @@ deadman/
     go.py                   one-word verbs, no flags: check corpus scan
                             prefix key
     rfc6979lab/derive.py    closed form: 2**bits(r) HMAC chains recover d
-                            from one signature, no ECDLP / SAT / lattice;
+                            from one signature, no ECDLP / SAT / lattice
+    rfc6979lab/hybrid.py    dispatch: scan | lattice | sat by cost law
+    rfc6979lab/fixedpoint.py  the class fixed point as CNF (alpha probe);
                             --corpus takes a corpus.save dir or a bare
                             JSONL of r,s,z
     rfc6979lab/             package: crypto, corpus, circuit, sha256_cnf,

@@ -262,3 +262,120 @@ Append here, do not edit above. Machine, date, command, expected vs observed.
 | 2026-12-10 | Win10 / py3.11 | amplifier `R=9 T=232` | 185 s cap hit; true value unknown |
 | 2026-12-10 | Win10 / py3.11 | amplifier `R=9 T=8` | 1,500 s cap hit; earlier 420 s cap also hit |
 | 2026-12-10 | Win10 / py3.11 | `go.py check` | second lattice column changed from 80→64 sigs for runtime; both pass |
+
+---
+
+## 9. Hybrid: three engines, one equation (2026-12-12)
+
+`lab/rfc6979lab/hybrid.py` dispatches on cost laws; `fixedpoint.py` produces
+the SAT constants; `derive.py` is the scan.  The common object is
+
+```
+Phi(v) = v ,   v = class(d) (b visible bits)
+k(v) = DRBG(embed(v), z) ,  d(v) = (sigma s k(v) - z) r^-1 mod n
+```
+
+with three ways to find its fixed point:
+
+| engine | handle | law | measured constants |
+|---|---|---|---|
+| scan | a class image exists | `2**b * c_h / P` | `c_h` = 2.7 ms Python; 1 us scalar C; 30 ns bitsliced; 3 ns per GPU lane |
+| lattice | a nonce prefix leak, `ell*m >= 480` | `2e4 s * m/100` | frontier 80x6 ok / 64x6 fail; 96x4+ null |
+| sat | `Phi` as CNF | `T0 * 2**(alpha*b) / P**alpha` | `T0 = 12.5 s` (fully pinned floor); **alpha open** |
+
+Cost laws are in `hybrid.py: cost_scan, cost_sat, cost_lattice`; the table is
+the output of `python -m rfc6979lab.hybrid frontier`, not a hand-written claim.
+
+### 9.1 Decision frontier (scan on 1 000 GPU lanes, `c_h = 3 ns`)
+
+| rounds | b | scan | SAT, alpha=0.12 | 0.20 | 0.30 | 0.50 | 0.90 |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 9 | 32 | **13 ms** | 1.3 min | 4.4 min | 20 min | 7.2 h | 135 d |
+| 10 | 64 | 1.8 y | 18.6 min | 6.2 h | **11 d** | 54 y | 1.7e8 y |
+| 11 | 96 | 7.5e9 y | 4.5 h | 21.9 d | **23 y** | 3.5e6 y | 8.1e16 y |
+| 12 | 128 | 3.2e19 y | 2.7 d | 5.1 y | 1.8e4 y | 2.3e11 y | 3.8e25 y |
+
+Reading: **r=9 is a scan; r=10 is a SAT question; r=11 is a SAT question only
+if alpha <= 0.3; r>=12 is a leak question** (no engine reaches it without an
+`ell*m` handle).  The table deliberately makes the scan parallel ceiling and
+the SAT exponent the only free parameters.
+
+The constants matter as much as the exponent: with no GPU (scan on one core,
+`c_h = 1 us`), r=9 becomes 18 min and SAT's 20-min prediction is a tie -- the
+crossover *moves with the hardware*, which is why `profiles()` is a table and
+not a constant.
+
+### 9.2 What is measured, what is not
+
+Measured (`analysis/hybrid_alpha_r10.json`, `r10_probe.log`):
+
+```
+r=9  m=1  t=0  pinned class  cap 2000 conflicts  -> CAP  137 s   14.6 conf/s
+r=9  m=1  t=8  pinned class  cap 2000 conflicts  -> CAP  480 s    4.2 conf/s
+r=9  m=4  t=0  pinned class  (running)          -> m does not obviously help
+r=10 m=1  t=0  pinned class  cap 3000 conflicts  -> CAP  275 s   10.9 conf/s
+```
+
+Not measured: the *unpinned* solve time, i.e. alpha.  Two partial bounds:
+
+- **Wall lower bound.**  The t=64 lane of the same r=10 instance was started
+  16:27Z with a 25 000-conflict cap.  At 21:35Z it had produced no verdict, so
+  `T(64) > 18 000 s` against `T(0) = 275 s`; with `T(t) = T0 2**(alpha t)` that
+  gives **alpha > 0.094** (and the true step per bit is larger wherever the
+  conflict *rate* also falls, which it does: 14.6 conf/s at r=9,t=0 versus
+  4.2 at t=8).
+- **Propagator-only growth is not search.**  Capped runs show wall per
+  conflict rising with t (r=9: 137 s / 2 000 at t=0, 480 s / 2 000 at t=8), so
+  a *fixed conflict cap* sweep measures propagation cost, not the exponent.
+  The probe schedule above was sized in wall time for that reason; the
+  remaining error is the unknown cost of the final conflicts (learned-clause
+  growth), which only a solved lane removes.
+
+The lane probe is expensive for two reasons recorded here so they are not
+rediscovered:
+
+1. **Cost per conflict grows with t** (137 s / 2000 at t=0 vs 480 s / 2000 at
+   t=8).  Capping conflicts therefore does not cap wall time, and a cap-2000
+   sweep measures propagator cost, not search.
+2. **The fully pinned floor is 12.5 s, but one class lane is >137 s.**  The
+   factor >10 is the arithmetic (two 256-bit constant multipliers and the
+   quotient) receiving only 32 bits of guidance; it is not hash work.  A
+   class-scanner CNF should therefore *eliminate* d and q by construction
+   (multiply k by r^-1 with a division circuit, or expose s*k - z == r*d as a
+   residue predicate), not pin them.  This is the encoder to build before
+   trusting any alpha extrapolation; the present 6.1 M-clause builder is a
+   correctness harness, not the scanner.
+
+`frontier` marks T0 as a **lower bound** for exactly that reason.  The model's
+alpha column is a scenario axis, not a measurement, until a lane at r=10 with
+t=64 solves (or is bounded by a doubled cap, which gives an upper bound on
+alpha: `alpha >= log2(T / T0) / b`).
+
+### 9.3 Dispatch rules the table implies
+
+1. Any leak with `ell*m >= 480`: lattice, at any round count, in seconds.
+   This dominates every other rule and is why the real-corpus audit came
+   first.  (`ell` counts *effective* bits: a truncate-mask corpus at ell=4 is
+   a 1-bit sign leak; see NOTES.md.)
+2. No leak, `r <= 9`: scan.  A GPU farm finishes in milliseconds; a laptop in
+   minutes; the same laptop running SAT takes hours.
+3. No leak, `r in {10, 11}`, SAT expected only if alpha <= 0.3: race one scan
+   chunk and one SAT seed, verify both against the same class predicate, keep
+   the first.  Never sum the estimates.
+4. No leak, `r >= 12`: no engine reaches it.  Report UNKNOWN with the bound,
+   do not launder a cancellation argument as a result.
+5. Mixed corpora: scan the signature with the *smallest* b (cheapest mask),
+   verify hits against the others at O(1) hashes each.  HNP evidence ranks by
+   `ell*m >= 480` first because its latency is independent of r.
+
+### 9.4 Falsifiers
+
+- A composition beating the minimum of the three single-handle costs at equal
+  correctness (would refute "dispatch, don't multiply").
+- An r=10 lane solving in less than the model's predicted `T0*2^(10*alpha)`
+  conflicts, or failing to solve at twice that -- either shifts alpha and the
+  frontier.
+- A rewrite whose per-lane cost beats `2**b` enumeration at r=9 by >10x
+  (would resurrect SAT for small b).
+- A leak corpus with `ell*m >= 480` that the lattice fails, or one with
+  `ell*m < 480` that it solves (would move the 480 frontier).
