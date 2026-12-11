@@ -1,0 +1,2 @@
+{"rounds": 10, "b": 64, "t": 0, "cap": 3000, "sat": null, "wall": 275.4, "conflicts": 3000, "decisions": 3847, "props": 525252063, "rate": 10.89, "when": "16:26:59"}
+{"rounds": 10, "b": 64, "t": 64, "cap": 25000, "sat": null, "wall": 543.8, "conflicts": 25000, "decisions": 186648, "props": 960413951, "rate": 45.98, "when": "16:36:14"}
