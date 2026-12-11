@@ -146,6 +146,25 @@ d_match=True`; flipping one bit gives `prefix_agrees=False` and `UNSAT` in
 7.3 s (rounds=9, m=1).  So the pinned bits really are constrained, and a
 verbose “SAT” is never a silently-ignored prefix.
 
+### Derive (closed form, no solver)
+
+```bash
+# a corpus.save directory: rounds/core/mask read from meta.json
+python -m rfc6979lab.derive --corpus _runs/c8 --full --verify-all
+
+# a bare JSONL of r,s,z: say the model yourself
+python -m rfc6979lab.derive --corpus sigs.jsonl --rounds 8 --core libsecp --full
+
+# 64-round file: a sampled scan, with an honest ETA, never terminates usefully
+python -m rfc6979lab.derive --corpus sigs.jsonl --rounds 64 --max-tried 200
+```
+
+The mask (`visible key bytes`) is **detected**, not assumed: the tool flips one
+key byte at a time and keeps the positions that move the nonce, then re-checks
+it on independent probes. Cost is `2**bits` HMAC chains, `bits = 8 *
+len(mask)`; `--full` scans the image, `--seeded HEX` tries one class,
+`--max-tried N` samples. A planted key in `meta.json` seeds automatically.
+
 ### Lattice from a corpus
 
 ```bash

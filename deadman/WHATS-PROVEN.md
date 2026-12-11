@@ -42,7 +42,7 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | B11 | Aliasing is demo-able in closed form | keys `d`, `d+2^31` share nonces at `r ≤ 15`; one message → `k = r t/(s₂−s₁)` → both keys, no solver | `r=16` breaking the alias (it does) |
 | B12 | HNP frontier on synthetic full-round corpus | `ell·m ≈ 480`: 80×6 ok, 64×6 fail, 64×8 ok, 96×4/5 fail, 96×6 ok | recovery outside the band |
 | B13 | Synthetic corpus is internally consistent | `go.py check`: circuit × 3 cores + lattice all recover the planted key | any "NO" in that output |
-| B14 | **Closed-form recovery below 16 rounds** | `lab/rfc6979lab/derive.py`: `2**bits(r)` HMAC chains, no ECDLP, no SAT, no lattice. r=2,4,8 recover the planted key exactly in 0.6 s (2^8 classes, 2.7 ms/class pure Python); r=9 verified on its class (full scan = 2^32 chains) | a round count with an easier method, or a r=9 recovery slower than 2^32 chains by any method that avoids ECDLP |
+| B14 | **Closed-form recovery below 16 rounds** | `lab/rfc6979lab/derive.py`: `2**bits(r)` HMAC chains, no ECDLP, no SAT, no lattice; reads a `corpus.save` directory (params auto-detected from `meta.json`, planted key used to seed) or a bare JSONL of `r,s,z`, with `--verify-all` scoring `d` on every row. r=2,4,8 recover the planted key exactly in 0.6 s (2^8 classes, 2.7 ms/class pure Python); r=9 verified on its class (full scan = 2^32 chains) | a round count with an easier method, or a r=9 recovery slower than 2^32 chains by any method that avoids ECDLP |
 
 ## C. Derived on paper (`proof/QUOTIENT.md`, plus §3 of `README.md`)
 
