@@ -81,8 +81,7 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | E3 | **One Piece is rank-256** — a P2PK output to a hash-to-curve point has no collision interface | no collision-based attack, for any method; only an ECDLP algorithm opens it | any `O(2^{<128})` collision-family attack on such a point |
 | E4 | **HD alias pairs** — with 32 visible bits, ~2^16 derived children contain an alias pair w.p. ≈ 0.6, and such a pair leaks the *parent* private key | an implementation bug of this shape is recoverable in closed form | a counterexample with a *hard* section despite the alias |
 | E5 | **The corpus signer is honest** (not a puzzle) | every structural hypothesis about it fails; only its metadata is unusual | one verified non-canonical signature |
-
-| E6 | **Quotient-inversion law** — one signature recovers the key at cost exactly `2^bits(r)` hash chains: `bits(r) = 8` for `1≤r≤8`, `32(r−8)` for `9≤r≤16`, `256` above; nothing avoiding ECDLP does better | `derive.py` at every `r`; a method beating it at `r=10` (below `2^64`) would mean structure beyond the read cutoff | a `r=10` recovery in « 2^64 chains |
+| E6 | **Quotient-inversion law** — one signature recovers the key at cost exactly `2^bits(r)` hash chains, `bits(r) = 8` (1≤r≤8), `32(r−8)` (9≤r≤16), `256` (r≥16); nothing avoiding ECDLP does better | recovery costs `2^bits(r)` chains at every `r` (verified r≤9 by `derive.py`) | an `r=10` recovery under `2^64` chains, or any `r` with a cheaper non-ECDLP route |
 
 E1 is `P = NP` restated and is therefore not a claim to be "believed".  E2 and
 E6 are the crisp numerical predictions; `VERIFY.md` §3 tests E2, and B14
