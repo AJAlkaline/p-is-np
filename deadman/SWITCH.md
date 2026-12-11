@@ -128,6 +128,7 @@ the result into `SWITCH.md` §9. A switch with no dry-run record is a wish.
 |---|---|---|---|
 | 2026-12-10 | tree assembled, Lean 4.36.0 compiled, sample audited | operator | armed locally |
 | 2026-12-11 | watchdog.py selftest 8/8; fail-open ratified; T0 beat pushed | operator | **armed** — heartbeat cadence live (`beat` ≤ 60 h, hard 72 h + grace) |
+| 2026-12-11 | remote branch deleted, tags survived; branch restored + fresh beat | operator | **armed** — anchor moved to restoration beat; tags confirmed durable |
 | ⟨`…`⟩ | dry run (continuity) | ⟨`…`⟩ | ⟨`…`⟩ |
 | ⟨`…`⟩ | first heartbeat tag | ⟨`…`⟩ | ⟨`…`⟩ |
 

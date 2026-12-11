@@ -51,6 +51,30 @@ text — including its optional treasure paragraph.
 **Does not:** the operation plan (`onepiece`), any private key, any claim that
 `P = NP` is proved, any claim that the corpus key is recovered.
 
+
+## Restoration (2026-12-11)
+
+The remote branch `refs/heads/lighthouse` was deleted while the tags were
+left in place.  Restoration is a push from an intact local clone:
+
+```
+git push origin lighthouse
+git push origin --tags          # no-ops for the four surviving tags
+```
+
+The deletion is informative rather than harmful: the *payload* is the tag
+(`lighthouse-2026-12-10`, object `3b6e76f`), the *heartbeat* is the newest
+`heartbeat-*` tag, and a branch is a moving convenience.  With the branch
+gone, `git clone` of the repository still yields `main` and the tags, so
+`VERIFY.md` §1-§2 remain runnable from a tag clone; only the rendered front
+page disappears.  If a future deletion removes the tags too, the bundles
+beside the checkout are the recovery path (`git clone lighthouse.bundle`),
+and a fresh heartbeat re-establishes the cadence anchor on the restored
+branch.
+
+A heartbeat was beaten immediately after the push (§9), so the deadline is
+measured from the restoration, not from the pre-deletion beat.
+
 ## Cadence
 
 * First heartbeat: **2026-12-10T22:05Z**.
