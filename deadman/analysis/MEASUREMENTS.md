@@ -350,7 +350,7 @@ alpha > log2(1.494)/64         = 0.009    (wall caps, r10b; weak)
 ```
 
    and the earlier decision-based bound (0.087) is withdrawn: decisions at
-   t=64,出现 cap 100 k are *fewer* than at t=0, cap 20 k, so decisions are not
+   t=64, cap 100 k are *fewer* than at t=0, cap 20 k, so decisions are not
    monotone in the cap either.
 
 The transmitting step is a **solved** endpoint.  Caps should be escalated
