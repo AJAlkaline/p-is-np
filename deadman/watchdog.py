@@ -479,8 +479,13 @@ def cmd_beat(repo, remote, hold_until, now=None, push=True):
         git(repo, "push", "-q", remote, "refs/tags/" + name, check=True)
         print("  pushed to %s" % remote)
     deadline = (parse_iso(hold) if hold != "-" else now) + timedelta(hours=WINDOW_H)
-    print("  next beat due by %s; switch fires after %s"
-          % (iso(now + timedelta(hours=60)), iso(deadline)))
+    if hold == "-":
+        print("  next beat due by %s; switch fires after %s"
+              % (iso(now + timedelta(hours=60)), iso(deadline)))
+    else:
+        print("  HOLD until %s: switch fires after %s" % (hold, iso(deadline)))
+        print("  beat again on return (before the fire time); the cadence "
+              "clock resumes from that beat")
     return name
 
 
@@ -516,8 +521,14 @@ def cmd_status(repo, remote, branch, fail_mode):
     print("deadline    %s  (%s)" % (iso(deadline),
           "alive, %s left" % left if left.total_seconds() > 0 else
           "STALE, %s ago" % (-left)))
-    print("next beat   %s  (aim for <= 60 h; hard limit 72 h + grace)"
-          % iso(last.tagger + timedelta(hours=60)))
+    if due > last.tagger:
+        print("hold until  %s  (active; beat again on return, before %s)"
+              % (iso(due), iso(deadline)))
+        print("next beat   %s  (on return; fire is %s)"
+              % (iso(due), iso(deadline)))
+    else:
+        print("next beat   %s  (aim for <= 60 h; hard limit 72 h + grace)"
+              % iso(last.tagger + timedelta(hours=60)))
     retired = retire_present(repo, remote, branch)
     dis, _ = disarm_file(repo, remote, branch, now)
     if retired:
