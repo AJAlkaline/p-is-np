@@ -326,29 +326,39 @@ r=10  t=64   cap 25 000 conflicts   544 s   NULL   46.0 conf/s   186 648 decisio
 r=10  t=48   cap  8 000 conflicts  >18 000 s  killed   (memory 2.3 GB, rate <0.5/s)
 ```
 
-Three lessons, two of them unexpected:
+Four lessons, two of them unexpected:
 
-1. **Throughput rises with t.**  The fully-pinned-end lane (t=0) pays 92 ms per
-   conflict, the all-free lane 22 ms -- so the old "cap conflicts, compare
-   walls" habit gives an inverted picture.  Search cost per *decision* is the
-   comparable quantity here: 3847 at t=0, 186 648 at t=64.
-2. **t is not monotone in difficulty.**  t=48, which lies between the two,
+1. **Throughput rises with t.**  The pinned end pays 92 ms per conflict at
+   the 3 k cap and 26 ms at the 20 k cap; the free end 22 ms and 7.8 ms.
+   Rates are not stationary across a run either (restarts, learnt clauses),
+   so a wall cap compares whatever phase the solver happened to be in.
+2. **Conflicts are the only monotone capping unit here.**  Decisions per
+   conflict ranged from 1.3 (t=0, 3 k) to 247 (t=0, 20 k) to 7.5 (t=64) to 6
+   (t=64, 100 k) -- a probe that reports only decisions would conclude the
+   free end is *easier*, which it is not.
+3. **t is not monotone in difficulty.**  t=48, between two fast endpoints,
    rate-collapsed (2.3 GB, five hours without reaching 8 000 conflicts) while
-   both endpoints are fast.  The effect is real but unexplained; record it,
-   do not average it away.  It is exactly the sort of non-uniformity that the
-   E7 single-exponent law would rather not see.
-3. **Only the endpoints can be bounded cheaply.**  From caps alone:
+   both endpoints completed their caps.  The effect is real and unexplained;
+   record it, do not average it away.  It is exactly the non-uniformity that
+   the E7 single-exponent law would rather not see.
+4. **Both endpoints still bind.**  No probe reached a model, so alpha remains
+   a *lower bound*: from the conflict caps alone,
 
 ```
-alpha > log2(25000/3000)/64  = 0.048   (conflict caps)
-alpha > log2(186648/3847)/64 = 0.087   (decision caps)
+alpha > log2(100001/20000)/64 = 0.036    (conflict caps, r10b)
+alpha > log2(1.494)/64         = 0.009    (wall caps, r10b; weak)
 ```
 
-so `alpha` is above the value at which SAT would decisively beat a GPU scan
-at r=10 (`0.03`), and below the values (0.2-0.5) at which r=11 becomes a
-multi-year single-core bet.  The transmitting step is a **solved** endpoint:
-a second probe (r=10, caps 20 000 / 100 000, file `hybrid_alpha_r10b.json`)
-is in flight for exactly that, and `hybrid.py` will pick it up automatically.
+   and the earlier decision-based bound (0.087) is withdrawn: decisions at
+   t=64,出现 cap 100 k are *fewer* than at t=0, cap 20 k, so decisions are not
+   monotone in the cap either.
+
+The transmitting step is a **solved** endpoint.  Caps should be escalated
+geometrically on one instance (t=64: 100 k -> 400 k -> 1.6 M, keeping the old
+rows) rather than widened on new instances; at 128 conflicts/s the first step
+is ~50 min and each later step buys a factor of two in the alpha bound for
+about the same factor in wall time.  Until then the model's alpha column is a
+scenario axis, and `hybrid.py` says so in every decision it prints.
 
 The lane probe is expensive for two reasons recorded here so they are not
 rediscovered:
