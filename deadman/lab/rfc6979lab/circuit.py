@@ -95,12 +95,36 @@ def solve_cadical(c, *, time_limit=None):
     return sat, model, time.time() - t0
 
 
-def solve_jacsat(c, *, budget=1 << 30):
-    """Use the live solver from workspace_backup/p-is-np-enhanced."""
+def _solver_dir():
+    """Locate the bundled solver/ directory (jacsat, unified_sat, ...).
+
+    The lab is usable both as deadman/lab/rfc6979lab and from a copied-out
+    tree; walk up to the first directory that actually contains the solver
+    instead of hard-coding a path relative to one checkout layout.
+    """
     import os
+    here = os.path.dirname(os.path.abspath(__file__))
+    env = os.environ.get("RFC6979_SOLVER_DIR")
+    if env and os.path.isfile(os.path.join(env, "jacsat.py")):
+        return env
+    p = here
+    for _ in range(8):
+        for rel in ("solver", os.path.join("deadman", "solver")):
+            cand = os.path.join(p, rel)
+            if (os.path.isfile(os.path.join(cand, "jacsat.py")) and
+                    os.path.isfile(os.path.join(cand, "unified_sat.py"))):
+                return cand
+        parent = os.path.dirname(p)
+        if parent == p:
+            break
+        p = parent
+    raise ImportError("cannot locate deadman/solver next to %s" % here)
+
+
+def solve_jacsat(c, *, budget=1 << 30):
+    """Use the live solver from deadman/solver/."""
     import sys
-    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        "workspace_backup", "p-is-np-enhanced")
+    root = _solver_dir()
     if root not in sys.path:
         sys.path.insert(0, root)
     import jacsat  # noqa: E402
@@ -136,11 +160,10 @@ def solve_unified(c, *, max_window_bits=None, max_chunks=None, use_lift=True,
     """
     import os
     import sys
-    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        "workspace_backup")
+    root = _solver_dir()
     if root not in sys.path:
         sys.path.insert(0, root)
-    import jacsat  # workspace_backup/jacsat.py
+    import jacsat  # deadman/solver/jacsat.py
     from unified_sat import solve_unified as _solve, SearchBudgetExceeded
 
     if max_lift_cols is None:
