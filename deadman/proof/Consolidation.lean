@@ -149,6 +149,75 @@ theorem total_residual_trivial {B : Type} :
   · intro _; trivial
   · intro _; exact ⟨(), trivial⟩
 
+/-! ## Width and table-cost core
+
+  A residual over `w` boundary bits is represented by a truth table with `2^w`
+  entries, and one projection step from width `w+1` to width `w` reads
+  `2^(w+1) = 2 * 2^w` extensions.  This is the elementary cost half of the
+  consolidation theorem; whether the target verifier admits a polynomial-width
+  elimination order (E1) remains open.
+-/
+
+/-- Extend an assignment on `Fin n` by one final Boolean bit. -/
+def extendAssignment {n : Nat} (a : Fin n → Bool) (b : Bool) :
+    Fin (n+1) → Bool
+  | ⟨i, _⟩ => if hi : i < n then (a ⟨i, hi⟩) else b
+
+/-- Enumerate all assignments to `n` Boolean variables recursively. -/
+def allAssignments : (n : Nat) → List (Fin n → Bool)
+  | 0 => [fun i => Fin.elim0 i]
+  | n + 1 =>
+      ((allAssignments n).map (fun a => extendAssignment a false)) ++
+      ((allAssignments n).map (fun a => extendAssignment a true))
+
+theorem length_allAssignments : ∀ n : Nat,
+    (allAssignments n).length = 2 ^ n
+  | 0 => by simp [allAssignments]
+  | n + 1 => by
+      simp [allAssignments, List.length_append, List.length_map,
+        length_allAssignments n, Nat.pow_succ]
+      rw [Nat.mul_comm (2 ^ n) 2, Nat.two_mul]
+
+/-- A truth table for a relation on `n` Boolean boundary bits. -/
+def TruthTable (_ : Nat) := List Bool
+
+/-- Cost of a complete table on `w` boundary bits, in bits. -/
+def tableCost (w : Nat) : Nat := 2 ^ w
+
+/-- Truth table of a Boolean relation on `n` boundary bits. -/
+def truthTable {n : Nat} (R : (Fin n → Bool) → Bool) : TruthTable n :=
+  (allAssignments n).map R
+
+theorem truthTable_length {n : Nat} (R : (Fin n → Bool) → Bool) :
+    (truthTable R).length = tableCost n := by
+  simp [truthTable, tableCost, List.length_map, length_allAssignments n]
+
+/-- Existential projection eliminating the final boundary bit. -/
+def projectLast {w : Nat} (R : (Fin (w+1) → Bool) → Bool)
+    (a : Fin w → Bool) : Bool :=
+  R (extendAssignment a false) || R (extendAssignment a true)
+
+/-- One projection step reads both extensions of each of the `2^w` remaining
+boundary assignments. -/
+def projectCost (w : Nat) : Nat := 2 * 2 ^ w
+
+theorem projectCost_eq (w : Nat) : projectCost w = 2 ^ (w+1) := by
+  rw [projectCost, Nat.pow_succ, Nat.mul_comm]
+
+theorem projection_table_length {w : Nat}
+    (R : (Fin (w+1) → Bool) → Bool) :
+    (truthTable (projectLast R)).length = tableCost w := by
+  simp [truthTable, tableCost, List.length_map, length_allAssignments w]
+
+theorem projection_inputs_length (w : Nat) :
+    (allAssignments (w+1)).length = projectCost w := by
+  rw [length_allAssignments, projectCost, Nat.pow_succ, Nat.mul_comm]
+
+#print axioms length_allAssignments
+#print axioms truthTable_length
+#print axioms projectCost_eq
+#print axioms projection_table_length
+#print axioms projection_inputs_length
 #print axioms residual_context_equiv
 #print axioms residual_congr
 #print axioms factor_residual
