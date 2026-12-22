@@ -17,19 +17,45 @@ Residual R b  :=  exists w, R b w
 - elimination-order invariance (`elimination_order_swap`);
 - bucket step and bucket combine/eliminate soundness;
 - truth-table cost `2^w` and the width-bounded schedule cost
-  `scheduleCost_le`.
+  `scheduleCost_le`;
+- the explicit width-bound predicate `WidthBounded ws W` and the open E1
+  hypothesis `E1Hypothesis scheduleWidths P` (polynomially-bounded schedule
+  widths), plus the conditional cost theorems `consolidation_cost_bound`
+  (at most `n * 2^(W+1)` projection cost for an `n`-step schedule of width
+  `W`) and `consolidation_cost_bound_e1` under E1.  E1 is *not* proved and
+  nothing here claims P = NP.
 
 The open complexity statement E1 -- whether the target verifier admits an
 elimination order of polynomial width -- is not proved here.
 
 ## Python backends
 
-- `consolidation.py`: canonical minimal-support truth tables, hash-consed
-  residuals, connected-component factoring, exact bucket elimination, model
-  reconstruction, and replayable `ProofTrace`.
+- `consolidation.py`: canonical minimal-support truth tables (with a
+  canonical-residual memo cache), hash-consed residuals (`RelationStore`),
+  connected-component factoring, exact bucket elimination, model
+  reconstruction, and replayable `ProofTrace` / `ResidualTrace`.
 - `bdd.py`: ROBDD manager with hash-consed nodes and complement edges, direct
   clause/circuit construction, exact BDD bucket elimination, and replayable
   `BDDProofTrace` (`solve_bdd`, `solve_bdd_cnf`, `solve_bdd_circuit`).
+
+Traces. All three trace kinds are JSON round-trippable as version-1
+dictionaries (`kind` = `table`, `residual`, or `bdd`):
+
+- `ProofTrace` (`proof_trace_to_dict` / `proof_trace_from_dict`) carries
+  optional `clause_inputs` / `circuit_specs`, so `solve_cnf` and
+  `Circuit.solve` traces replay from the raw source alone;
+  `verify_trace` re-derives the input factors from the recorded source when
+  present.
+- `ResidualTrace` (`residual_trace_to_dict` / `residual_trace_from_dict`)
+  records `step_widths` and `schedule_cost`; `verify_residual_trace` replays
+  every step and re-checks the recorded widths and cost.
+- `BDDProofTrace` (`bdd_trace_to_dict` / `bdd_trace_from_dict`) carries
+  `clause_inputs` / `circuit_specs` for the direct BDD paths.
+
+Width reporting is consistent across backends: `width` is the maximum scope
+of any materialized relation (input factors and derived residuals), and
+`step_widths` are the derived-relation scopes whose `schedule_cost` matches
+the Lean `scheduleCost`.
 
 Test from this directory:
 
@@ -39,12 +65,29 @@ python -m unittest rfc6979lab.test_consolidation rfc6979lab.test_bdd -v
 
 ## Structured benchmark results
 
-From `python -m rfc6979lab.bench_consolidation`:
+From `python -m rfc6979lab.bench_consolidation` (Python 3.11, Windows):
 
 ```text
-adder4   nvars=29 factors=25 sat=True table_width=3 table_cost=206 table_time=0.0080s bdd_width=3 bdd_nodes=2486    bdd_cost=206 bdd_time=0.0213s
-adder8   nvars=57 factors=49 sat=True table_width=3 table_cost=420 table_time=0.0117s bdd_width=3 bdd_nodes=49981   bdd_cost=420 bdd_time=0.3685s
-parity8  nvars=15 factors=8  sat=True table_width=3 table_cost=16  table_time=0.0015s bdd_width=0 bdd_nodes=233     bdd_cost=16  bdd_time=0.0043s
-parity16 nvars=31 factors=16 sat=True table_width=3 table_cost=32  table_time=0.0014s bdd_width=0 bdd_nodes=865     bdd_cost=32  bdd_time=0.0060s
-arx8     nvars=65 factors=57 sat=True table_width=6 table_cost=1600 table_time=0.0190s bdd_width=6 bdd_nodes=1500731 bdd_cost=1600 bdd_time=23.1103s
+adder4     nvars=  29 factors=  25 sat=True table_width=  3 table_cost=   206 table_time=0.0031s bdd_width=  3 bdd_nodes=   2486 bdd_cost=   206 bdd_time=0.0117s
+adder8     nvars=  57 factors=  49 sat=True table_width=  3 table_cost=   420 table_time=0.0162s bdd_width=  3 bdd_nodes=  49981 bdd_cost=   420 bdd_time=0.2186s
+adder12    nvars=  85 factors=  73 sat=True table_width=  3 table_cost=   630 table_time=0.0133s bdd_width=  3 bdd_nodes= 817498 bdd_cost=   630 bdd_time=3.2828s
+carry8     nvars=  49 factors=  34 sat=True table_width=  3 table_cost=   400 table_time=0.0056s bdd_width=  3 bdd_nodes=   2638 bdd_cost=   400 bdd_time=0.0144s
+parity8    nvars=  15 factors=   8 sat=True table_width=  3 table_cost=    16 table_time=0.0005s bdd_width=  3 bdd_nodes=    233 bdd_cost=    16 bdd_time=0.0016s
+parity16   nvars=  31 factors=  16 sat=True table_width=  3 table_cost=    32 table_time=0.0011s bdd_width=  3 bdd_nodes=    865 bdd_cost=    32 bdd_time=0.0050s
+parity24   nvars=  47 factors=  24 sat=True table_width=  3 table_cost=    48 table_time=0.0020s bdd_width=  3 bdd_nodes=   1881 bdd_cost=    48 bdd_time=0.0130s
+arx4       nvars=  33 factors=  29 sat=True table_width=  4 table_cost=   494 table_time=0.0035s bdd_width=  4 bdd_nodes=   5763 bdd_cost=   494 bdd_time=0.0432s
+arx8       nvars=  65 factors=  57 sat=True table_width=  6 table_cost=  1600 table_time=0.0115s bdd_width=  6 bdd_nodes=1500731 bdd_cost=  1600 bdd_time=16.4897s
+sha256r1   nvars=1289 factors=2859 sat=True table_width=  7 table_cost= 32300 table_time=1.4266s bdd_width= -- bdd_nodes=     -- bdd_cost=   -- bdd_time=oom
 ```
+
+Observations:
+
+- Adders, carry chains, and parity stay at width 3 on both backends; the
+  schedule cost grows linearly in the number of eliminated variables.
+- The ARX rotation/xor/addition block reaches width 6 at 8 bits; the BDD node
+  count grows steeply with width (2486 -> 817498 nodes from 4 to 12 adder
+  bits at unchanged width 3).
+- A one-round SHA-256 preimage (1289 vars, 2859 clauses) consolidates on the
+  table backend at width 7 / cost 32300 in ~1.4 s; the BDD backend eliminates
+  it but its model-extraction conjunction over all internal gate variables
+  exhausts memory (`bdd=oom`).

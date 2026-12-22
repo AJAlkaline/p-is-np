@@ -412,6 +412,10 @@ class BDDProofTrace:
 
 @dataclass(frozen=True)
 class BDDSolveResult:
+    """Solve outcome; ``width`` is the maximum support of any materialized BDD
+    (input roots and derived residuals), matching the table backend's scope
+    maximum; ``node_count`` is the number of distinct manager nodes."""
+
     sat: bool
     model: tuple[bool, ...] | None
     width: int
@@ -626,7 +630,7 @@ def _solve_bdd_roots(
     ]
     trace_steps: list[BDDStep] = []
     step_widths: list[int] = []
-    width = 0
+    width = max((len(scope) for _, scope in active), default=0)
     for var in order:
         idxs = [i for i, (root, scope) in enumerate(active) if var in scope]
         if not idxs:

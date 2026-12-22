@@ -250,6 +250,59 @@ theorem scheduleCost_le : ∀ (ws : List Nat) (W : Nat),
         _ = (ws.length + 1) * projectCost W := by
           rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
 
+/-- A schedule of intermediate widths `ws` is width-bounded by `W` when every
+step width is at most `W`. -/
+def WidthBounded (ws : List Nat) (W : Nat) : Prop := ∀ w, w ∈ ws → w ≤ W
+
+/-- E1 (open): the target verifier admits elimination schedules whose step
+widths are polynomially bounded in the instance size.  This file does *not*
+prove E1 and does not claim P = NP. -/
+def E1Hypothesis (scheduleWidths : Nat → List Nat) (P : Nat → Nat) : Prop :=
+  ∀ n, WidthBounded (scheduleWidths n) (P n)
+
+/-- Restatement of `scheduleCost_le` under the explicit width-bound hypothesis. -/
+theorem widthBounded_cost_le : ∀ (ws : List Nat) (W : Nat),
+    WidthBounded ws W → scheduleCost ws ≤ ws.length * projectCost W :=
+  fun ws W hb => scheduleCost_le ws W hb
+
+/-- Conditional width/cost theorem: if an elimination schedule on `n` variables
+has at most `n` steps (one per eliminated variable) and every step width is at
+most `W`, the total projection cost is at most `n * projectCost W = n * 2^(W+1)`.
+Under E1 with polynomial `P` this is exponential in `P n`; only a polylogarithmic
+width bound would make the cost polynomial. -/
+theorem consolidation_cost_bound : ∀ (n W : Nat) (ws : List Nat),
+    ws.length ≤ n → WidthBounded ws W →
+    scheduleCost ws ≤ n * projectCost W := by
+  intro n W ws hsteps hb
+  have h1 := scheduleCost_le ws W hb
+  have h2 : projectCost W * ws.length ≤ projectCost W * n :=
+    Nat.mul_le_mul_left (projectCost W) hsteps
+  calc
+    scheduleCost ws ≤ ws.length * projectCost W := h1
+    _ = projectCost W * ws.length := Nat.mul_comm _ _
+    _ ≤ projectCost W * n := h2
+    _ = n * projectCost W := Nat.mul_comm _ _
+
+/-- Cost form of the bound under an explicit numeric ceiling `Q ≥ projectCost W`. -/
+theorem consolidation_cost_bound_of : ∀ (n W Q : Nat) (ws : List Nat),
+    ws.length ≤ n → WidthBounded ws W → projectCost W ≤ Q →
+    scheduleCost ws ≤ n * Q := by
+  intro n W Q ws hsteps hb hq
+  have h1 := consolidation_cost_bound n W ws hsteps hb
+  have h2 : n * projectCost W ≤ n * Q := Nat.mul_le_mul_left n hq
+  exact Nat.le_trans h1 h2
+
+/-- Conditional cost theorem under the open E1 hypothesis: if the schedule for
+instance size `n` has at most `n` steps and E1 bounds its widths by polynomial
+`P`, the total projection cost is at most `n * projectCost (P n)`. -/
+theorem consolidation_cost_bound_e1 : ∀ (P : Nat → Nat) (n : Nat)
+    (scheduleWidths : Nat → List Nat),
+    E1Hypothesis scheduleWidths P →
+    (scheduleWidths n).length ≤ n →
+    scheduleCost (scheduleWidths n) ≤ n * projectCost (P n) := by
+  intro P n scheduleWidths hE1 hsteps
+  exact consolidation_cost_bound n (P n) (scheduleWidths n) hsteps (hE1 n)
+
 #print axioms length_allAssignments
 #print axioms truthTable_length
 #print axioms projectCost_eq
@@ -258,6 +311,12 @@ theorem scheduleCost_le : ∀ (ws : List Nat) (W : Nat),
 #print axioms projection_inputs_length
 #print axioms projectCost_mono
 #print axioms scheduleCost_le
+#print axioms WidthBounded
+#print axioms E1Hypothesis
+#print axioms widthBounded_cost_le
+#print axioms consolidation_cost_bound
+#print axioms consolidation_cost_bound_of
+#print axioms consolidation_cost_bound_e1
 #print axioms residual_context_equiv
 #print axioms residual_congr
 #print axioms factor_residual

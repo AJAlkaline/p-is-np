@@ -114,18 +114,31 @@ def _minimize_scope(scope: tuple[int, ...], table: int) -> tuple[tuple[int, ...]
     return tuple(scope), table
 
 
+_CANONICAL_CACHE: dict[tuple[tuple[int, ...], int], Relation] = {}
+
+
 def _canonical(scope: Iterable[int], table: int) -> Relation:
+    """Canonicalize a relation, memoizing the canonical residual by (scope, table)."""
+
     scope = tuple(sorted(set(scope)))
+    table = int(table)
     if table == 0:
         return Relation((), 0)
     if table == (1 << (1 << len(scope))) - 1:
         return Relation((), 1)
+    key = (scope, table)
+    cached = _CANONICAL_CACHE.get(key)
+    if cached is not None:
+        return cached
     scope, table = _minimize_scope(scope, table)
     if table == 0:
-        return Relation((), 0)
-    if table == (1 << (1 << len(scope))) - 1:
-        return Relation((), 1)
-    return Relation(scope, table)
+        result = Relation((), 0)
+    elif table == (1 << (1 << len(scope))) - 1:
+        result = Relation((), 1)
+    else:
+        result = Relation(scope, table)
+    _CANONICAL_CACHE[key] = result
+    return result
 
 
 def _normalize_relation(relation: Relation) -> Relation:
@@ -422,6 +435,13 @@ class Step:
 
 @dataclass(frozen=True)
 class ProofTrace:
+    """Replayable table solve trace.
+
+    ``clause_inputs``/``circuit_specs`` optionally record the raw problem
+    source (DIMACS clauses / circuit specs) so the trace is replayable from
+    the source alone, mirroring ``BDDProofTrace``.
+    """
+
     relations: tuple[Relation, ...]
     input_ids: tuple[int, ...]
     steps: tuple[Step, ...]
@@ -430,10 +450,14 @@ class ProofTrace:
     nvars: int
     model: tuple[bool, ...] | None
     sat: bool
+    clause_inputs: tuple[tuple[int, ...], ...] | None = None
+    circuit_specs: tuple[tuple, ...] | None = None
 
 
 @dataclass(frozen=True)
 class ResidualTrace:
+    """Replayable residual-consolidation trace with its measured schedule."""
+
     relations: tuple[Relation, ...]
     input_ids: tuple[int, ...]
     steps: tuple[Step, ...]
@@ -451,6 +475,11 @@ class ConsolidateResult:
 
 @dataclass(frozen=True)
 class SolveResult:
+    """Solve outcome; ``width`` is the maximum scope of any materialized
+    relation (input factors and derived residuals), matching the BDD
+    backend's support maximum; ``step_widths`` are derived-relation scopes and
+    ``schedule_cost`` their projection cost."""
+
     sat: bool
     model: tuple[bool, ...] | None
     width: int
@@ -515,8 +544,14 @@ def solve(
     order: Sequence[int] | None = None,
     method: str = "minfill",
     verify: bool = True,
+    clause_inputs: Sequence[Sequence[int]] | None = None,
+    circuit_specs: Sequence[tuple] | None = None,
 ) -> SolveResult:
-    """Solve a factor system by exact residual consolidation."""
+    """Solve a factor system by exact residual consolidation.
+
+    ``clause_inputs``/``circuit_specs`` optionally record the raw source in
+    the emitted trace so it stays replayable from the source alone.
+    """
 
     relations = [_normalize_relation(_coerce_relation(f)) for f in factors]
     relevant = sorted({v for rel in relations for v in rel.scope})
@@ -556,6 +591,10 @@ def solve(
                 nvars=nvars,
                 model=None,
                 sat=True,
+                clause_inputs=None if clause_inputs is None else tuple(
+                    tuple(int(lit) for lit in clause) for clause in clause_inputs
+                ),
+                circuit_specs=None if circuit_specs is None else tuple(circuit_specs),
             ),
             store.relations,
             nvars,
@@ -576,6 +615,10 @@ def solve(
         nvars=nvars,
         model=model,
         sat=sat,
+        clause_inputs=None if clause_inputs is None else tuple(
+            tuple(int(lit) for lit in clause) for clause in clause_inputs
+        ),
+        circuit_specs=None if circuit_specs is None else tuple(circuit_specs),
     )
     width = max((rel.arity for rel in trace.relations), default=0)
     step_widths = tuple(
@@ -642,6 +685,27 @@ def verify_trace(
             got_keys = [(relations[i].scope, relations[i].table) for i in trace.input_ids]
             if sorted(expected_keys) != sorted(got_keys):
                 return False
+
+        if trace.clause_inputs is not None:
+            if not isinstance(trace.clause_inputs, tuple):
+                return False
+            if len(trace.clause_inputs) != len(trace.input_ids):
+                return False
+            clause_keys = sorted(
+                (rel.scope, rel.table) for rel in cnf_factors(trace.nvars, trace.clause_inputs)
+            )
+            got_keys = sorted((relations[i].scope, relations[i].table) for i in trace.input_ids)
+            if clause_keys != got_keys:
+                return False
+
+        if trace.circuit_specs is not None:
+            if not isinstance(trace.circuit_specs, tuple):
+                return False
+            if len(trace.circuit_specs) != len(trace.input_ids):
+                return False
+            for spec, rid in zip(trace.circuit_specs, trace.input_ids):
+                if not isinstance(spec, tuple) or spec_relation(spec) != relations[rid]:
+                    return False
 
         for step in trace.steps:
             if not isinstance(step, Step):
@@ -729,6 +793,7 @@ def verify_residual_trace(
             if expected != got:
                 return False
 
+        replayed_widths: list[int] = []
         for step in trace.steps:
             if not isinstance(step, Step):
                 return False
@@ -743,10 +808,22 @@ def verify_residual_trace(
                 if step.var is None:
                     return False
                 derived = exists_relation(and_many(inputs), step.var)
+                replayed_widths.append(derived.arity)
             else:
                 return False
             if derived != relations[step.output]:
                 return False
+
+        if not isinstance(trace.step_widths, tuple) or not all(
+            isinstance(w, int) and 0 <= w <= len(relations) for w in trace.step_widths
+        ):
+            return False
+        if replayed_widths != list(trace.step_widths):
+            return False
+        if not isinstance(trace.schedule_cost, int) or trace.schedule_cost < 0:
+            return False
+        if trace.schedule_cost != schedule_cost(trace.step_widths):
+            return False
 
         if not trace.steps or trace.steps[-1].output != trace.result_id:
             return False
@@ -840,6 +917,56 @@ def literal_value(lit: int, assignment: Callable[[int], bool]) -> bool:
     return value if lit > 0 else not value
 
 
+_GATE_FNS: dict[str, Callable[..., bool]] = {
+    "and": lambda x, y: x and y,
+    "or": lambda x, y: x or y,
+    "xor": lambda x, y: x != y,
+    "ite": lambda c, t, e: t if c else e,
+}
+
+
+def gate_relation(op: str, out: int, args: Sequence[int]) -> Relation:
+    """The defining relation of one gate spec: ``out`` equals the gate value."""
+
+    out_var = out - 1
+    if out <= 0:
+        raise ValueError("gate output must be a positive literal")
+    fn = _GATE_FNS[op]
+    vars_in = sorted({abs(lit) - 1 for lit in (out, *args)})
+    positions = {var: j for j, var in enumerate(vars_in)}
+    table = 0
+    for index in range(1 << len(vars_in)):
+        def value(var: int) -> bool:
+            return bool((index >> positions[var]) & 1)
+        arg_values = [literal_value(lit, value) for lit in args]
+        expected = fn(*arg_values)
+        if value(out_var) == expected:
+            table |= 1 << index
+    return _canonical(vars_in, table)
+
+
+def assert_relation(lit: int) -> Relation:
+    """The defining relation of one assertion spec: the literal is true."""
+
+    var = abs(lit) - 1
+    if lit == 0:
+        raise ValueError("literal 0 is not a variable")
+    positive = lit > 0
+    return Relation((var,), 2 if positive else 1)
+
+
+def spec_relation(spec: tuple) -> Relation:
+    """The defining relation of a single circuit spec."""
+
+    kind = spec[0]
+    if kind == "assert":
+        return assert_relation(spec[1])
+    if kind == "gate":
+        _, op, out, args = spec
+        return gate_relation(op, out, args)
+    raise ValueError(f"unknown circuit spec {kind!r}")
+
+
 class Circuit:
     """Small Tseitin circuit builder with 1-based DIMACS literals."""
 
@@ -877,8 +1004,7 @@ class Circuit:
         var = abs(lit) - 1
         if var >= self._nvars:
             raise ValueError("literal is not a circuit variable")
-        positive = lit > 0
-        self._factors.append(Relation((var,), 2 if positive else 1))
+        self._factors.append(assert_relation(lit))
         self._specs.append(("assert", lit))
 
     def _add_gate(
@@ -888,20 +1014,9 @@ class Circuit:
         fn: Callable[..., bool],
         op: str,
     ) -> int:
-        out_var = out - 1
         if out <= 0:
             raise ValueError("gate output must be a positive literal")
-        vars_in = sorted({abs(lit) - 1 for lit in (out, *args)})
-        positions = {var: j for j, var in enumerate(vars_in)}
-        table = 0
-        for index in range(1 << len(vars_in)):
-            def value(var: int) -> bool:
-                return bool((index >> positions[var]) & 1)
-            arg_values = [literal_value(lit, value) for lit in args]
-            expected = fn(*arg_values)
-            if value(out_var) == expected:
-                table |= 1 << index
-        self._factors.append(_canonical(vars_in, table))
+        self._factors.append(gate_relation(op, out, args))
         self._specs.append(("gate", op, out, tuple(args)))
         return out
 
@@ -926,6 +1041,7 @@ class Circuit:
         )
 
     def solve(self, **kwargs) -> SolveResult:
+        kwargs.setdefault("circuit_specs", self.specs)
         return solve(self.factors, nvars=self.nvars, **kwargs)
 
     def solve_bdd(self, **kwargs):
@@ -962,11 +1078,23 @@ def solve_cnf(
     clauses: Iterable[Sequence[int]],
     **kwargs,
 ) -> SolveResult:
+    kwargs.setdefault(
+        "clause_inputs",
+        tuple(tuple(int(literal) for literal in clause) for clause in clauses),
+    )
     return solve(cnf_factors(nvars, clauses), nvars=nvars, **kwargs)
 
 
 def verify_assignments(factors: Iterable[Relation], model: Sequence[bool]) -> bool:
     return all(evaluate_relation(rel, model) for rel in factors)
+
+
+def _tuplify(value):
+    if isinstance(value, list):
+        return tuple(_tuplify(item) for item in value)
+    if isinstance(value, dict):
+        return {key: _tuplify(item) for key, item in value.items()}
+    return value
 
 
 def proof_trace_to_dict(trace: ProofTrace) -> dict:
@@ -991,6 +1119,12 @@ def proof_trace_to_dict(trace: ProofTrace) -> dict:
         "nvars": trace.nvars,
         "model": None if trace.model is None else list(trace.model),
         "sat": trace.sat,
+        "clause_inputs": None
+        if trace.clause_inputs is None
+        else [list(clause) for clause in trace.clause_inputs],
+        "circuit_specs": None
+        if trace.circuit_specs is None
+        else _tuplify(trace.circuit_specs),
     }
 
 
@@ -1013,6 +1147,12 @@ def proof_trace_from_dict(data: dict) -> ProofTrace:
         for item in data["steps"]
     )
     model = None if data.get("model") is None else tuple(bool(v) for v in data["model"])
+    clause_inputs = data.get("clause_inputs")
+    if clause_inputs is not None:
+        clause_inputs = tuple(tuple(int(v) for v in clause) for clause in clause_inputs)
+    circuit_specs = data.get("circuit_specs")
+    if circuit_specs is not None:
+        circuit_specs = tuple(_tuplify(spec) for spec in circuit_specs)
     return ProofTrace(
         relations=relations,
         input_ids=tuple(int(v) for v in data["input_ids"]),
@@ -1022,4 +1162,59 @@ def proof_trace_from_dict(data: dict) -> ProofTrace:
         nvars=int(data["nvars"]),
         model=model,
         sat=bool(data["sat"]),
+        clause_inputs=clause_inputs,
+        circuit_specs=circuit_specs,
+    )
+
+
+def residual_trace_to_dict(trace: ResidualTrace) -> dict:
+    """Serialize a residual trace to a JSON-compatible dictionary."""
+
+    return {
+        "version": 1,
+        "kind": "residual",
+        "relations": [{"scope": list(rel.scope), "table": rel.table} for rel in trace.relations],
+        "input_ids": list(trace.input_ids),
+        "steps": [
+            {
+                "op": step.op,
+                "inputs": list(step.inputs),
+                "var": step.var,
+                "output": step.output,
+            }
+            for step in trace.steps
+        ],
+        "result_id": trace.result_id,
+        "order": list(trace.order),
+        "step_widths": list(trace.step_widths),
+        "schedule_cost": trace.schedule_cost,
+    }
+
+
+def residual_trace_from_dict(data: dict) -> ResidualTrace:
+    """Deserialize a residual trace from a JSON-compatible dictionary."""
+
+    if data.get("kind") != "residual" or data.get("version") != 1:
+        raise ValueError("not a version-1 residual trace")
+    relations = tuple(
+        Relation(tuple(int(v) for v in item["scope"]), int(item["table"]))
+        for item in data["relations"]
+    )
+    steps = tuple(
+        Step(
+            str(item["op"]),
+            tuple(int(v) for v in item["inputs"]),
+            None if item.get("var") is None else int(item["var"]),
+            int(item["output"]),
+        )
+        for item in data["steps"]
+    )
+    return ResidualTrace(
+        relations=relations,
+        input_ids=tuple(int(v) for v in data["input_ids"]),
+        steps=steps,
+        result_id=int(data["result_id"]),
+        order=tuple(int(v) for v in data["order"]),
+        step_widths=tuple(int(v) for v in data["step_widths"]),
+        schedule_cost=int(data["schedule_cost"]),
     )

@@ -257,6 +257,39 @@ class BDDTests(unittest.TestCase):
         self.assertEqual(result.node_count, 1)
         self.assertTrue(verify_bdd_trace(result.trace, factors))
 
+    def test_bdd_relation_cache_reuse(self) -> None:
+        m = BDDManager([0, 1])
+        rel = factor_relation((0, 1), lambda a: a[0] != a[1])
+        first = m.from_relation(rel)
+        before = m.node_count
+        second = m.from_relation(rel)
+        self.assertEqual(first, second)
+        self.assertEqual(m.node_count, before)
+        reversed_order = BDDManager([1, 0])
+        other = reversed_order.from_relation(rel)
+        for bits in itertools.product((False, True), repeat=2):
+            model = {0: bits[0], 1: bits[1]}
+            self.assertEqual(reversed_order.evaluate(other, model), bits[0] != bits[1])
+
+    def test_bdd_width_matches_table_width(self) -> None:
+        clauses = [[1, 2], [-1, 3], [-2, -3], [4, -3], [-4, 2], [1, 4]]
+        factors = cnf_factors(4, clauses)
+        table = solve_cnf(4, clauses)
+        bdd = solve_bdd(factors, nvars=4)
+        self.assertEqual(table.sat, bdd.sat)
+        self.assertEqual(table.width, bdd.width)
+
+        c = Circuit()
+        a, b, d = c.input(), c.input(), c.input()
+        g1 = c.and_(a, -b)
+        g2 = c.xor_(g1, d)
+        c.assert_(c.or_(g2, a))
+        direct = c.solve_bdd()
+        table_c = c.solve()
+        self.assertEqual(direct.sat, table_c.sat)
+        self.assertEqual(direct.width, table_c.width)
+        self.assertTrue(verify_bdd_trace(direct.trace, c.factors))
+
 
 if __name__ == "__main__":
     unittest.main()
