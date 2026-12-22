@@ -1,0 +1,687 @@
+"""consolidation.py -- exact constraint factoring/consolidation.
+
+The theorem implemented here is deliberately small and exact.
+
+Let a *component* be a Boolean relation ``R(b, w)`` between a visible boundary
+``b`` and internal variables ``w``.  Its *residual* is
+
+    Res(R)(b)  ==  exists w, R(b, w).
+
+Replacing a component by its residual inside any context C(b) preserves the
+closed solution set:
+
+    exists b w, C(b) and R(b, w)   <=>   exists b, C(b) and Res(R)(b).
+
+If two components have independent internals, the existential factors out of
+their conjunction.  Components that share an interface are consolidated by
+eliminating the interface; the resulting relation is again an exact residual.
+This is the semantic core of "constraint factoring / consolidation".  The open
+complexity statement E1 is whether the target verifier has a polynomial-width
+elimination order; that is *not* proved here.
+
+Implementation choices
+----------------------
+* Relations are finite truth tables in a canonical scope order.  Equal
+  residuals therefore have identical keys and are hash-consed in a
+  ``RelationStore`` (a truth-table normal form, without BDD compression).
+* The solver is exact bucket elimination in a min-fill order.  A bucket is the
+  conjunction of all factors containing the eliminated variable; the derived
+  factor is its existential projection.  Intermediate scope size is the
+  elimination width.
+* Every solve emits a ``ProofTrace``.  ``verify_trace`` replays the canonical
+  relations and checks a SAT witness; a UNSAT result is certified by the final
+  constant-0 relation.  The trace is independent of the chosen heuristic once
+  it has been written down.
+
+The companion Lean file ``deadman/proof/Consolidation.lean`` proves the
+context-equivalence/factoring core.  This module implements it and adds the
+truth-table canonicalization, width measurement and checkable trace.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, Iterable, Sequence
+
+
+@dataclass(frozen=True)
+class Relation:
+    """A Boolean relation on ``scope``; bit ``i`` is the assignment ``i``.
+
+    Variable values in assignment ``i`` are read LSB-first in ``scope`` order.
+    ``scope`` must be sorted and duplicate-free.  The constants are represented
+    canonically as ``Relation((), 0)`` and ``Relation((), 1)``.
+    """
+
+    scope: tuple[int, ...]
+    table: int
+
+    def __post_init__(self) -> None:
+        if tuple(sorted(set(self.scope))) != self.scope:
+            raise ValueError("scope must be sorted and duplicate-free")
+        if any(v < 0 for v in self.scope):
+            raise ValueError("variables must be non-negative")
+        if self.table < 0 or self.table >= (1 << (1 << len(self.scope))):
+            raise ValueError("table does not fit the scope")
+
+    @property
+    def arity(self) -> int:
+        return len(self.scope)
+
+    @property
+    def is_false(self) -> bool:
+        return self.scope == () and self.table == 0
+
+    @property
+    def is_true(self) -> bool:
+        return self.scope == () and self.table == 1
+
+    def evaluate(self, model: Sequence[bool]) -> bool:
+        return evaluate_relation(self, model)
+
+
+def _canonical(scope: Iterable[int], table: int) -> Relation:
+    scope = tuple(sorted(set(scope)))
+    if table == 0:
+        return Relation((), 0)
+    if table == (1 << (1 << len(scope))) - 1:
+        return Relation((), 1)
+    return Relation(scope, table)
+
+
+TRUE = Relation((), 1)
+FALSE = Relation((), 0)
+
+
+def _coerce_relation(factor: Relation | tuple[Sequence[int], int]) -> Relation:
+    if isinstance(factor, Relation):
+        return factor
+    scope, table = factor
+    return Relation(tuple(scope), int(table))
+
+
+class RelationStore:
+    """Hash-consing store for canonical residuals."""
+
+    def __init__(self) -> None:
+        self._ids: dict[tuple[tuple[int, ...], int], int] = {}
+        self._relations: list[Relation] = []
+
+    def intern(self, relation: Relation) -> int:
+        key = (relation.scope, relation.table)
+        rid = self._ids.get(key)
+        if rid is None:
+            rid = len(self._relations)
+            self._relations.append(relation)
+            self._ids[key] = rid
+        return rid
+
+    def __getitem__(self, rid: int) -> Relation:
+        return self._relations[rid]
+
+    def __len__(self) -> int:
+        return len(self._relations)
+
+    @property
+    def relations(self) -> tuple[Relation, ...]:
+        return tuple(self._relations)
+
+
+def evaluate_relation(relation: Relation, model: Sequence[bool]) -> bool:
+    if not relation.scope:
+        return bool(relation.table & 1)
+    index = 0
+    for j, var in enumerate(relation.scope):
+        if var >= len(model):
+            raise ValueError(f"model does not assign variable {var}")
+        if model[var]:
+            index |= 1 << j
+    return bool((relation.table >> index) & 1)
+
+
+def factor_relation(scope: Iterable[int], predicate: Callable[[dict[int, bool]], bool]) -> Relation:
+    """Build a relation from a predicate on an assignment dictionary."""
+
+    scope = tuple(sorted(set(scope)))
+    table = 0
+    for index in range(1 << len(scope)):
+        assignment = {var: bool((index >> j) & 1) for j, var in enumerate(scope)}
+        if predicate(assignment):
+            table |= 1 << index
+    return _canonical(scope, table)
+
+
+def and_relation(a: Relation, b: Relation) -> Relation:
+    if a.is_false or b.is_false:
+        return FALSE
+    if a.is_true:
+        return b
+    if b.is_true:
+        return a
+    scope = tuple(sorted(set(a.scope) | set(b.scope)))
+    union_pos = {var: j for j, var in enumerate(scope)}
+    a_pos = tuple(union_pos[var] for var in a.scope)
+    b_pos = tuple(union_pos[var] for var in b.scope)
+    table = 0
+    for index in range(1 << len(scope)):
+        ai = 0
+        for j, p in enumerate(a_pos):
+            ai |= ((index >> p) & 1) << j
+        if not ((a.table >> ai) & 1):
+            continue
+        bi = 0
+        for j, p in enumerate(b_pos):
+            bi |= ((index >> p) & 1) << j
+        if (b.table >> bi) & 1:
+            table |= 1 << index
+    return _canonical(scope, table)
+
+
+def and_many(relations: Iterable[Relation]) -> Relation:
+    out = TRUE
+    for relation in relations:
+        out = and_relation(out, relation)
+        if out.is_false:
+            return FALSE
+    return out
+
+
+def exists_relation(relation: Relation, var: int) -> Relation:
+    """Existentially quantify ``var`` out of ``relation``."""
+
+    if var not in relation.scope:
+        return relation
+    out_scope = tuple(v for v in relation.scope if v != var)
+    if relation.is_true:
+        return TRUE
+    if relation.is_false:
+        return FALSE
+    pos = {v: j for j, v in enumerate(relation.scope)}
+    out_pos = tuple(pos[v] for v in out_scope)
+    eliminated_bit = 1 << pos[var]
+    table = 0
+    for index in range(1 << len(out_scope)):
+        base = 0
+        for j, p in enumerate(out_pos):
+            base |= ((index >> j) & 1) << p
+        if ((relation.table >> base) & 1) or ((relation.table >> (base | eliminated_bit)) & 1):
+            table |= 1 << index
+    return _canonical(out_scope, table)
+
+
+def choose_order(
+    factors: Iterable[Relation],
+    variables: Iterable[int] | None = None,
+    method: str = "minfill",
+) -> tuple[int, ...]:
+    """Choose an elimination order using min-fill or min-degree.
+
+    ``variables`` selects the subset to eliminate.  Variables outside that
+    subset (for example a boundary) remain as neighbours while the order is
+    chosen, so interface costs are visible to the heuristic.
+    """
+
+    factors = list(factors)
+    all_vars = sorted({v for rel in factors for v in rel.scope})
+    if variables is None:
+        selected = set(all_vars)
+    else:
+        selected = set(variables)
+        if not selected <= set(all_vars):
+            unknown = sorted(selected - set(all_vars))
+            raise ValueError(f"order variables not present in factors: {unknown}")
+    if method not in ("minfill", "mindegree"):
+        raise ValueError("method must be 'minfill' or 'mindegree'")
+
+    adj: dict[int, set[int]] = {v: set() for v in all_vars}
+    for rel in factors:
+        for i, v in enumerate(rel.scope):
+            for u in rel.scope[i + 1:]:
+                adj[v].add(u)
+                adj[u].add(v)
+
+    remaining = set(selected)
+    order: list[int] = []
+    while remaining:
+        def score(v: int) -> tuple[int, int, int]:
+            neighbours = adj[v] - {v}
+            missing = 0
+            nb = list(neighbours)
+            for i, u in enumerate(nb):
+                for w in nb[i + 1:]:
+                    if w not in adj[u]:
+                        missing += 1
+            if method == "minfill":
+                return (missing, len(neighbours), v)
+            return (len(neighbours), missing, v)
+
+        v = min(remaining, key=score)
+        neighbours = adj[v] - {v}
+        for u in neighbours:
+            adj[u].update(neighbours - {u})
+            adj[u].discard(v)
+        for u in neighbours:
+            adj[u].discard(v)
+        adj[v] = set()
+        remaining.remove(v)
+        order.append(v)
+    return tuple(order)
+
+
+def _validate_order(order: Sequence[int], relevant: set[int]) -> tuple[int, ...]:
+    order = tuple(order)
+    if len(set(order)) != len(order):
+        raise ValueError("order contains duplicate variables")
+    if set(order) != relevant:
+        raise ValueError("order must contain exactly the relevant variables")
+    return order
+
+
+@dataclass(frozen=True)
+class Step:
+    """One replayable derivation step.
+
+    ``op == 'and'`` conjoins its inputs (no elimination).  ``op == 'elim'``
+    conjoins its inputs and then exists-quantifies ``var``.  Input and output
+    indices refer to ``ProofTrace.relations``.
+    """
+
+    op: str
+    inputs: tuple[int, ...]
+    var: int | None
+    output: int
+
+
+@dataclass(frozen=True)
+class ProofTrace:
+    relations: tuple[Relation, ...]
+    input_ids: tuple[int, ...]
+    steps: tuple[Step, ...]
+    result_id: int
+    order: tuple[int, ...]
+    nvars: int
+    model: tuple[bool, ...] | None
+    sat: bool
+
+
+@dataclass(frozen=True)
+class SolveResult:
+    sat: bool
+    model: tuple[bool, ...] | None
+    width: int
+    order: tuple[int, ...]
+    trace: ProofTrace
+    nvars: int
+    n_factors: int
+    n_steps: int
+
+
+def _eliminate(
+    store: RelationStore,
+    active: list[tuple[int, Relation]],
+    order: Sequence[int],
+    steps: list[Step],
+) -> list[tuple[int, Relation]]:
+    for var in order:
+        idxs = [i for i, (_, relation) in enumerate(active) if var in relation.scope]
+        if not idxs:
+            continue
+        deps = tuple(active[i][0] for i in idxs)
+        combined = and_many(active[i][1] for i in idxs)
+        out = exists_relation(combined, var)
+        out_id = store.intern(out)
+        steps.append(Step("elim", deps, var, out_id))
+        chosen = set(idxs)
+        active = [pair for i, pair in enumerate(active) if i not in chosen]
+        active.append((out_id, out))
+    return active
+
+
+def _reconstruct_model(
+    trace: ProofTrace,
+    relations: Sequence[Relation],
+    nvars: int,
+) -> tuple[bool, ...]:
+    model = [False] * nvars
+    for step in reversed(trace.steps):
+        if step.op != "elim":
+            continue
+        var = step.var
+        assert var is not None
+        combined = and_many(relations[i] for i in step.inputs)
+        if var not in combined.scope:
+            continue
+        found = False
+        for value in (False, True):
+            model[var] = value
+            if evaluate_relation(combined, model):
+                found = True
+                break
+        if not found:
+            raise RuntimeError(f"no extension for eliminated variable {var}")
+    return tuple(model)
+
+
+def solve(
+    factors: Iterable[Relation | tuple[Sequence[int], int]],
+    nvars: int | None = None,
+    order: Sequence[int] | None = None,
+    method: str = "minfill",
+    verify: bool = True,
+) -> SolveResult:
+    """Solve a factor system by exact residual consolidation."""
+
+    relations = [_coerce_relation(f) for f in factors]
+    relevant = sorted({v for rel in relations for v in rel.scope})
+    max_var = max(relevant) + 1 if relevant else 0
+    if nvars is None:
+        nvars = max_var
+    if nvars < max_var:
+        raise ValueError("nvars is smaller than the largest variable in the factors")
+
+    if order is None:
+        order = choose_order(relations, relevant, method=method)
+    else:
+        order = _validate_order(order, set(relevant))
+
+    store = RelationStore()
+    input_ids = [store.intern(rel) for rel in relations]
+    active = [(rid, store[rid]) for rid in input_ids]
+    steps: list[Step] = []
+    active = _eliminate(store, active, order, steps)
+
+    if any(rel.scope for _, rel in active):
+        raise RuntimeError("elimination left non-constant factors")
+    final_inputs = tuple(rid for rid, _ in active)
+    final_relation = and_many(store[rid] for rid in final_inputs)
+    final_id = store.intern(final_relation)
+    steps.append(Step("and", final_inputs, None, final_id))
+
+    sat = final_relation.is_true
+    if sat:
+        model = _reconstruct_model(
+            ProofTrace(
+                relations=store.relations,
+                input_ids=tuple(input_ids),
+                steps=tuple(steps),
+                result_id=final_id,
+                order=tuple(order),
+                nvars=nvars,
+                model=None,
+                sat=True,
+            ),
+            store.relations,
+            nvars,
+        )
+        if not all(evaluate_relation(rel, model) for rel in relations):
+            raise RuntimeError("reconstructed model does not satisfy the input factors")
+    else:
+        if not final_relation.is_false:
+            raise RuntimeError("final relation is neither true nor false")
+        model = None
+
+    trace = ProofTrace(
+        relations=store.relations,
+        input_ids=tuple(input_ids),
+        steps=tuple(steps),
+        result_id=final_id,
+        order=tuple(order),
+        nvars=nvars,
+        model=model,
+        sat=sat,
+    )
+    width = max((rel.arity for rel in trace.relations), default=0)
+    if verify and not verify_trace(trace, relations):
+        raise RuntimeError("internal error: emitted proof trace failed verification")
+    return SolveResult(
+        sat=sat,
+        model=model,
+        width=width,
+        order=tuple(order),
+        trace=trace,
+        nvars=nvars,
+        n_factors=len(relations),
+        n_steps=len(steps),
+    )
+
+
+def verify_trace(
+    trace: ProofTrace,
+    factors: Sequence[Relation | tuple[Sequence[int], int]] | None = None,
+) -> bool:
+    """Independently replay a trace and check its SAT witness."""
+
+    try:
+        relations = trace.relations
+        if not isinstance(relations, tuple):
+            return False
+        if not isinstance(trace.input_ids, tuple) or not isinstance(trace.steps, tuple):
+            return False
+        if not all(isinstance(rel, Relation) for rel in relations):
+            return False
+        nrel = len(relations)
+
+        def valid_id(rid: int) -> bool:
+            return isinstance(rid, int) and 0 <= rid < nrel
+
+        def canonical_ok(rel: Relation) -> bool:
+            if tuple(sorted(set(rel.scope))) != rel.scope:
+                return False
+            if any(not isinstance(v, int) or v < 0 for v in rel.scope):
+                return False
+            return 0 <= rel.table < (1 << (1 << len(rel.scope)))
+
+        if not all(canonical_ok(rel) for rel in relations):
+            return False
+        if not valid_id(trace.result_id):
+            return False
+        if not isinstance(trace.nvars, int) or trace.nvars < 0:
+            return False
+        if len(set(trace.order)) != len(trace.order):
+            return False
+        if not all(valid_id(rid) for rid in trace.input_ids):
+            return False
+
+        if factors is not None:
+            expected_keys = []
+            for factor in factors:
+                rel = _coerce_relation(factor)
+                expected_keys.append((rel.scope, rel.table))
+            got_keys = [(relations[i].scope, relations[i].table) for i in trace.input_ids]
+            if sorted(expected_keys) != sorted(got_keys):
+                return False
+
+        for step in trace.steps:
+            if not isinstance(step, Step):
+                return False
+            if not all(valid_id(rid) for rid in step.inputs):
+                return False
+            if not valid_id(step.output):
+                return False
+            inputs = [relations[i] for i in step.inputs]
+            if step.op == "and":
+                if step.var is not None:
+                    return False
+                derived = and_many(inputs)
+            elif step.op == "elim":
+                if step.var is None:
+                    return False
+                derived = exists_relation(and_many(inputs), step.var)
+            else:
+                return False
+            if derived != relations[step.output]:
+                return False
+
+        if not trace.steps or trace.steps[-1].output != trace.result_id:
+            return False
+        result = relations[trace.result_id]
+        if result.scope != () or result.table not in (0, 1):
+            return False
+        if bool(result.table) != bool(trace.sat):
+            return False
+
+        if trace.sat:
+            if trace.model is None or len(trace.model) != trace.nvars:
+                return False
+            if any(not isinstance(v, bool) for v in trace.model):
+                return False
+            for rid in trace.input_ids:
+                rel = relations[rid]
+                if any(v >= trace.nvars for v in rel.scope):
+                    return False
+                if not evaluate_relation(rel, trace.model):
+                    return False
+        else:
+            if trace.model is not None:
+                return False
+        return True
+    except (TypeError, ValueError, IndexError):
+        return False
+
+
+def consolidate(
+    factors: Iterable[Relation | tuple[Sequence[int], int]],
+    boundary: Iterable[int],
+    *,
+    method: str = "minfill",
+) -> Relation:
+    """Return the exact canonical residual of ``factors`` on ``boundary``.
+
+    Internal variables (variables not in ``boundary``) are existentially
+    eliminated.  The returned relation's scope is a subset of ``boundary``; a
+    boundary variable absent from the result is unconstrained.
+    """
+
+    relations = [_coerce_relation(f) for f in factors]
+    boundary_set = set(boundary)
+    all_vars = {v for rel in relations for v in rel.scope}
+    where = sorted(all_vars - boundary_set)
+    order = choose_order(relations, where, method=method)
+
+    store = RelationStore()
+    active = []
+    for rel in relations:
+        rid = store.intern(rel)
+        active.append((rid, store[rid]))
+    steps: list[Step] = []
+    active = _eliminate(store, active, order, steps)
+    final_rel = and_many(store[rid] for rid, _ in active)
+    if any(v not in boundary_set for v in final_rel.scope):
+        raise RuntimeError("consolidation left an internal variable")
+    return final_rel
+
+
+def literal_value(lit: int, assignment: Callable[[int], bool]) -> bool:
+    if lit == 0:
+        raise ValueError("literal 0 is not a variable")
+    value = assignment(abs(lit) - 1)
+    return value if lit > 0 else not value
+
+
+class Circuit:
+    """Small Tseitin circuit builder with 1-based DIMACS literals."""
+
+    def __init__(self) -> None:
+        self._nvars = 0
+        self._factors: list[Relation] = []
+
+    @property
+    def nvars(self) -> int:
+        return self._nvars
+
+    @property
+    def factors(self) -> tuple[Relation, ...]:
+        return tuple(self._factors)
+
+    def new_var(self) -> int:
+        self._nvars += 1
+        return self._nvars
+
+    def input(self) -> int:
+        return self.new_var()
+
+    def const(self, value: bool) -> int:
+        var = self.new_var()
+        lit = var if value else -var
+        self.assert_(lit)
+        return lit
+
+    def assert_(self, lit: int) -> None:
+        var = abs(lit) - 1
+        if var >= self._nvars:
+            raise ValueError("literal is not a circuit variable")
+        positive = lit > 0
+        self._factors.append(Relation((var,), 2 if positive else 1))
+
+    def _add_gate(self, out: int, args: Sequence[int], fn: Callable[..., bool]) -> int:
+        out_var = out - 1
+        if out <= 0:
+            raise ValueError("gate output must be a positive literal")
+        vars_in = sorted({abs(lit) - 1 for lit in (out, *args)})
+        positions = {var: j for j, var in enumerate(vars_in)}
+        table = 0
+        for index in range(1 << len(vars_in)):
+            def value(var: int) -> bool:
+                return bool((index >> positions[var]) & 1)
+            arg_values = [literal_value(lit, value) for lit in args]
+            expected = fn(*arg_values)
+            if value(out_var) == expected:
+                table |= 1 << index
+        self._factors.append(_canonical(vars_in, table))
+        return out
+
+    def not_(self, lit: int) -> int:
+        return -lit
+
+    def and_(self, a: int, b: int) -> int:
+        return self._add_gate(self.new_var(), (a, b), lambda x, y: x and y)
+
+    def or_(self, a: int, b: int) -> int:
+        return self._add_gate(self.new_var(), (a, b), lambda x, y: x or y)
+
+    def xor_(self, a: int, b: int) -> int:
+        return self._add_gate(self.new_var(), (a, b), lambda x, y: x != y)
+
+    def ite(self, condition: int, then_lit: int, else_lit: int) -> int:
+        return self._add_gate(
+            self.new_var(),
+            (condition, then_lit, else_lit),
+            lambda c, t, e: t if c else e,
+        )
+
+    def solve(self, **kwargs) -> SolveResult:
+        return solve(self.factors, nvars=self.nvars, **kwargs)
+
+
+def cnf_factors(nvars: int, clauses: Iterable[Sequence[int]]) -> list[Relation]:
+    """Convert DIMACS-style clauses (1-based literals) to factors."""
+
+    factors: list[Relation] = []
+    for clause in clauses:
+        lits = tuple(int(lit) for lit in clause)
+        if not lits:
+            factors.append(FALSE)
+            continue
+        vars_in = sorted({abs(lit) - 1 for lit in lits})
+        if any(v < 0 or v >= nvars for v in vars_in):
+            raise ValueError("clause mentions a literal outside nvars")
+        positions = {v: j for j, v in enumerate(vars_in)}
+        table = 0
+        for index in range(1 << len(vars_in)):
+            def value(var: int) -> bool:
+                return bool((index >> positions[var]) & 1)
+            if any(literal_value(lit, value) for lit in lits):
+                table |= 1 << index
+        factors.append(_canonical(vars_in, table))
+    return factors
+
+
+def solve_cnf(
+    nvars: int,
+    clauses: Iterable[Sequence[int]],
+    **kwargs,
+) -> SolveResult:
+    return solve(cnf_factors(nvars, clauses), nvars=nvars, **kwargs)
+
+
+def verify_assignments(factors: Iterable[Relation], model: Sequence[bool]) -> bool:
+    return all(evaluate_relation(rel, model) for rel in factors)
