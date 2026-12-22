@@ -13,6 +13,8 @@ try:
         consolidate,
         cnf_factors,
         evaluate_relation,
+        factor_components,
+        factor_relation,
         solve,
         solve_cnf,
         verify_trace,
@@ -24,6 +26,8 @@ except ImportError:
         consolidate,
         cnf_factors,
         evaluate_relation,
+        factor_components,
+        factor_relation,
         solve,
         solve_cnf,
         verify_trace,
@@ -175,6 +179,30 @@ class ConsolidationTests(unittest.TestCase):
         bad_relations[0] = bad_relation
         bad_trace = replace(result.trace, relations=tuple(bad_relations))
         self.assertFalse(verify_trace(bad_trace, c.factors))
+
+    def test_factor_components(self) -> None:
+        f01 = factor_relation((0, 1), lambda a: a[0] or a[1])
+        f12 = factor_relation((1, 2), lambda a: a[1] != a[2])
+        f34 = factor_relation((3, 4), lambda a: a[3] and a[4])
+        constant = Relation((), 1)
+        components = factor_components([f01, f12, f34, constant])
+        self.assertEqual(len(components), 3)
+        self.assertEqual(set(components[0]), {f01, f12})
+        self.assertEqual(components[1], (f34,))
+        self.assertEqual(components[2], (constant,))
+
+    def test_minimal_support_canonicalization(self) -> None:
+        projected = factor_relation((0, 1), lambda a: a[0])
+        self.assertEqual(projected, Relation((0,), 2))
+        conjunction = factor_relation((0, 1, 2), lambda a: a[0] and a[2])
+        self.assertEqual(conjunction, Relation((0, 2), 8))
+        self.assertEqual(consolidate([conjunction], (0, 1, 2)), conjunction)
+
+        redundant = Relation((0, 1), 0b1010)
+        result = solve([redundant], nvars=2)
+        self.assertTrue(result.sat)
+        self.assertTrue(verify_trace(result.trace, [redundant]))
+        self.assertEqual(result.trace.relations[result.trace.input_ids[0]].scope, (0,))
 
     def test_ripple_carry_stays_narrow(self) -> None:
         c = Circuit()
