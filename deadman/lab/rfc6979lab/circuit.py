@@ -36,6 +36,7 @@ def build(meta, public, truth, *, core="rfc6979", rounds=64,
     full_lits = []
     sign_lits = []
     counter_lits = []
+    out_lits = []
     for i in range(m):
         z = as_int(public[i]["z"])
         z_bits = [(z >> (255 - j)) & 1 for j in range(256)]
@@ -60,6 +61,7 @@ def build(meta, public, truth, *, core="rfc6979", rounds=64,
         counter_lits.append(c_lits)
         out, prev = nonce_cnf(c, d_lits, z_bits, rounds=rounds, core=core,
                               index=idx, return_prev=True, extra_bytes=extra)
+        out_lits.append(out)
         if mask_bits and mask_mode == "filter":
             for p in prev:
                 c.add_clause(_top_bits(p, mask_bits))   # rejected: not all zero
@@ -79,7 +81,7 @@ def build(meta, public, truth, *, core="rfc6979", rounds=64,
 
     return {"cnf": c, "d_lits": d_lits, "leak_lits": leak_lits,
             "full_lits": full_lits, "sign_lits": sign_lits,
-            "counter_lits": counter_lits,
+            "counter_lits": counter_lits, "out_lits": out_lits,
             "m": m, "core": core, "rounds": rounds,
             "mask_bits": mask_bits, "mask_mode": mask_mode}
 
@@ -430,6 +432,7 @@ def build_signed(meta, public, truth, *, core="rfc6979", rounds=64,
             _fix(c, d_lits[j], (prefix >> (top_n - 1 - j)) & 1)
     leak_lits, sign_lits, eqs = [], [], []
     counter_lits = []
+    out_lits = []
     for i in range(m):
         z = as_int(public[i]["z"])
         rr = as_int(public[i]["r"])
@@ -456,6 +459,7 @@ def build_signed(meta, public, truth, *, core="rfc6979", rounds=64,
         counter_lits.append(c_lits)
         out, prev = nonce_cnf(c, d_lits, z_bits, rounds=rounds, core=core,
                               index=idx, return_prev=True, extra_bytes=extra)
+        out_lits.append(out)
         if mask_bits and mask_mode == "filter":
             for p in prev:
                 c.add_clause(_top_bits(p, mask_bits))   # rejected: not all zero
@@ -476,5 +480,5 @@ def build_signed(meta, public, truth, *, core="rfc6979", rounds=64,
             eqs.append(eq)
     return {"cnf": c, "d_lits": d_lits, "leak_lits": leak_lits,
             "sign_lits": sign_lits, "counter_lits": counter_lits,
-            "eqs": eqs, "m": m, "core": core,
+            "eqs": eqs, "out_lits": out_lits, "m": m, "core": core,
             "rounds": rounds, "mask_bits": mask_bits, "mask_mode": mask_mode}
