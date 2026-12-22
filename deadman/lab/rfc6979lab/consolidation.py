@@ -21,9 +21,11 @@ elimination order; that is *not* proved here.
 
 Implementation choices
 ----------------------
-* Relations are finite truth tables in a canonical scope order.  Equal
-  residuals therefore have identical keys and are hash-consed in a
+* Relations are finite truth tables in canonical minimal-support scope order.
+  Equal residuals therefore have identical keys and are hash-consed in a
   ``RelationStore`` (a truth-table normal form, without BDD compression).
+* Independent factors are partitioned by connected components of the primal
+  graph before their component-local elimination orders are chosen.
 * The solver is exact bucket elimination in a min-fill order.  A bucket is the
   conjunction of all factors containing the eliminated variable; the derived
   factor is its existential projection.  Intermediate scope size is the
@@ -79,13 +81,55 @@ class Relation:
         return evaluate_relation(self, model)
 
 
+def _minimize_scope(scope: tuple[int, ...], table: int) -> tuple[tuple[int, ...], int]:
+    """Remove variables on which the relation's truth table does not depend."""
+
+    scope = list(scope)
+    while scope:
+        removed = False
+        for pos in range(len(scope)):
+            rest = scope[:pos] + scope[pos + 1:]
+            old_positions = [j for j in range(len(scope)) if j != pos]
+            new_table = 0
+            independent = True
+            for index in range(1 << len(rest)):
+                base = 0
+                for j, old_pos in enumerate(old_positions):
+                    if (index >> j) & 1:
+                        base |= 1 << old_pos
+                bit0 = (table >> base) & 1
+                bit1 = (table >> (base | (1 << pos))) & 1
+                if bit0 != bit1:
+                    independent = False
+                    break
+                if bit0:
+                    new_table |= 1 << index
+            if independent:
+                scope = rest
+                table = new_table
+                removed = True
+                break
+        if not removed:
+            break
+    return tuple(scope), table
+
+
 def _canonical(scope: Iterable[int], table: int) -> Relation:
     scope = tuple(sorted(set(scope)))
     if table == 0:
         return Relation((), 0)
     if table == (1 << (1 << len(scope))) - 1:
         return Relation((), 1)
+    scope, table = _minimize_scope(scope, table)
+    if table == 0:
+        return Relation((), 0)
+    if table == (1 << (1 << len(scope))) - 1:
+        return Relation((), 1)
     return Relation(scope, table)
+
+
+def _normalize_relation(relation: Relation) -> Relation:
+    return _canonical(relation.scope, relation.table)
 
 
 TRUE = Relation((), 1)
@@ -189,7 +233,7 @@ def exists_relation(relation: Relation, var: int) -> Relation:
     """Existentially quantify ``var`` out of ``relation``."""
 
     if var not in relation.scope:
-        return relation
+        return _normalize_relation(relation)
     out_scope = tuple(v for v in relation.scope if v != var)
     if relation.is_true:
         return TRUE
@@ -264,6 +308,69 @@ def choose_order(
         adj[v] = set()
         remaining.remove(v)
         order.append(v)
+    return tuple(order)
+
+
+def factor_components(
+    factors: Iterable[Relation | tuple[Sequence[int], int]],
+) -> tuple[tuple[Relation, ...], ...]:
+    """Partition factors by connected components of the primal graph.
+
+    Non-constant factors are grouped when they share a variable; constant
+    factors (after canonicalization) are returned together as a final group.
+    Components are ordered deterministically by their smallest variable.
+    """
+
+    relations = [_normalize_relation(_coerce_relation(f)) for f in factors]
+    parent: dict[int, int] = {}
+
+    def find(v: int) -> int:
+        root = parent.setdefault(v, v)
+        while root != parent[root]:
+            root = parent[root]
+        while parent[v] != root:
+            parent[v], v = root, parent[v]
+        return root
+
+    def union(a: int, b: int) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            if ra < rb:
+                parent[rb] = ra
+            else:
+                parent[ra] = rb
+
+    for rel in relations:
+        for v in rel.scope:
+            find(v)
+        for v in rel.scope[1:]:
+            union(rel.scope[0], v)
+
+    groups: dict[int, list[Relation]] = {}
+    constants: list[Relation] = []
+    for rel in relations:
+        if rel.scope:
+            groups.setdefault(find(rel.scope[0]), []).append(rel)
+        else:
+            constants.append(rel)
+
+    result = [tuple(groups[root]) for root in sorted(groups)]
+    if constants:
+        result.append(tuple(constants))
+    return tuple(result)
+
+
+def _component_order(
+    relations: Sequence[Relation],
+    internal: set[int] | None,
+    method: str,
+) -> tuple[int, ...]:
+    order: list[int] = []
+    for group in factor_components(relations):
+        group_vars = sorted({v for rel in group for v in rel.scope})
+        wanted = [v for v in group_vars if internal is None or v in internal]
+        if wanted:
+            order.extend(choose_order(group, wanted, method=method))
     return tuple(order)
 
 
@@ -370,7 +477,7 @@ def solve(
 ) -> SolveResult:
     """Solve a factor system by exact residual consolidation."""
 
-    relations = [_coerce_relation(f) for f in factors]
+    relations = [_normalize_relation(_coerce_relation(f)) for f in factors]
     relevant = sorted({v for rel in relations for v in rel.scope})
     max_var = max(relevant) + 1 if relevant else 0
     if nvars is None:
@@ -379,7 +486,7 @@ def solve(
         raise ValueError("nvars is smaller than the largest variable in the factors")
 
     if order is None:
-        order = choose_order(relations, relevant, method=method)
+        order = _component_order(relations, None, method)
     else:
         order = _validate_order(order, set(relevant))
 
@@ -484,7 +591,7 @@ def verify_trace(
         if factors is not None:
             expected_keys = []
             for factor in factors:
-                rel = _coerce_relation(factor)
+                rel = _normalize_relation(_coerce_relation(factor))
                 expected_keys.append((rel.scope, rel.table))
             got_keys = [(relations[i].scope, relations[i].table) for i in trace.input_ids]
             if sorted(expected_keys) != sorted(got_keys):
@@ -551,11 +658,10 @@ def consolidate(
     boundary variable absent from the result is unconstrained.
     """
 
-    relations = [_coerce_relation(f) for f in factors]
+    relations = [_normalize_relation(_coerce_relation(f)) for f in factors]
     boundary_set = set(boundary)
     all_vars = {v for rel in relations for v in rel.scope}
-    where = sorted(all_vars - boundary_set)
-    order = choose_order(relations, where, method=method)
+    order = _component_order(relations, all_vars - boundary_set, method)
 
     store = RelationStore()
     active = []

@@ -73,6 +73,19 @@ theorem two_component_consolidation {B Y W₁ W₂ : Type}
   · rintro ⟨b, y, hC, ⟨w₁, h₁⟩, ⟨w₂, h₂⟩⟩
     exact ⟨b, y, w₁, w₂, hC, h₁, h₂⟩
 
+/-- Absorbing a boundary-only context into the component leaves its residual
+unchanged except for the context conjunct itself. -/
+theorem residual_with_context {B W : Type} (R : B → W → Prop)
+    (C : B → Prop) :
+    Residual (fun b w => C b ∧ R b w) = fun b => C b ∧ Residual R b := by
+  funext b
+  apply propext
+  constructor
+  · rintro ⟨w, hC, hR⟩
+    exact ⟨hC, ⟨w, hR⟩⟩
+  · rintro ⟨hC, ⟨w, hR⟩⟩
+    exact ⟨w, hC, hR⟩
+
 /-- Eliminating two internal variables in either order gives the same residual
 (associativity/commutativity of exact projection). -/
 theorem elimination_order_swap {B X Y : Type} (R : B → X → Y → Prop) :
@@ -113,6 +126,7 @@ theorem total_residual_trivial {B : Type} :
 #print axioms residual_congr
 #print axioms factor_residual
 #print axioms two_component_consolidation
+#print axioms residual_with_context
 #print axioms elimination_order_swap
 #print axioms residual_mono
 #print axioms closed_residual_complete
