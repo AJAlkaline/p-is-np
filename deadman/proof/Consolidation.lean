@@ -213,11 +213,43 @@ theorem projection_inputs_length (w : Nat) :
     (allAssignments (w+1)).length = projectCost w := by
   rw [length_allAssignments, projectCost, Nat.pow_succ, Nat.mul_comm]
 
+theorem projectCost_mono {w W : Nat} (h : w ≤ W) :
+    projectCost w ≤ projectCost W := by
+  unfold projectCost
+  have hpow : 2 ^ w ≤ 2 ^ W := Nat.pow_le_pow_right (by decide) h
+  omega
+
+/-- Cost of a schedule of projection steps, one per listed intermediate width. -/
+def scheduleCost : List Nat → Nat
+  | [] => 0
+  | w :: ws => projectCost w + scheduleCost ws
+
+/-- Width-bounded schedule cost: if every intermediate boundary width is at
+most `W`, the total projection cost is at most the number of steps times
+`projectCost W`. -/
+theorem scheduleCost_le : ∀ (ws : List Nat) (W : Nat),
+    (∀ w, w ∈ ws → w ≤ W) → scheduleCost ws ≤ ws.length * projectCost W
+  | [], W, _ => by simp [scheduleCost]
+  | w :: ws, W, h => by
+      unfold scheduleCost
+      rw [List.length_cons]
+      have hw : w ≤ W := h w (by simp)
+      have hws : scheduleCost ws ≤ ws.length * projectCost W :=
+        scheduleCost_le ws W (by intro x hx; exact h x (by simp [hx]))
+      have hpc : projectCost w ≤ projectCost W := projectCost_mono hw
+      calc
+        projectCost w + scheduleCost ws ≤ projectCost W + ws.length * projectCost W :=
+          Nat.add_le_add hpc hws
+        _ = (ws.length + 1) * projectCost W := by
+          rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
+
 #print axioms length_allAssignments
 #print axioms truthTable_length
 #print axioms projectCost_eq
 #print axioms projection_table_length
 #print axioms projection_inputs_length
+#print axioms projectCost_mono
+#print axioms scheduleCost_le
 #print axioms residual_context_equiv
 #print axioms residual_congr
 #print axioms factor_residual

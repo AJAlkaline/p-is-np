@@ -7,7 +7,7 @@ import random
 import unittest
 
 try:
-    from .bdd import BDDManager, solve_bdd, verify_bdd_trace
+    from .bdd import BDDManager, solve_bdd, solve_bdd_cnf, verify_bdd_trace
     from .consolidation import (
         Circuit,
         Relation,
@@ -17,7 +17,7 @@ try:
         solve_cnf,
     )
 except ImportError:
-    from bdd import BDDManager, solve_bdd, verify_bdd_trace
+    from bdd import BDDManager, solve_bdd, solve_bdd_cnf, verify_bdd_trace
     from consolidation import (
         Circuit,
         Relation,
@@ -83,6 +83,29 @@ class BDDTests(unittest.TestCase):
                     full[var] = value
                 self.assertEqual(m.evaluate(root, model), evaluate_relation(relation, full))
             self.assertIsNotNone(m.model(root))
+
+    def test_direct_clause_construction(self) -> None:
+        m = BDDManager([0, 1, 2])
+        clause_roots = m.from_cnf(3, [[1, 2], [-1, -2]])
+        self.assertEqual(len(clause_roots), 2)
+        for bits in itertools.product((False, True), repeat=3):
+            model = {0: bits[0], 1: bits[1], 2: bits[2]}
+            first = bits[0] or bits[1]
+            second = (not bits[0]) or (not bits[1])
+            self.assertEqual(m.evaluate(clause_roots[0], model), first)
+            self.assertEqual(m.evaluate(clause_roots[1], model), second)
+
+    def test_solve_bdd_cnf_direct(self) -> None:
+        clauses = [[1, 2], [-1, 2], [-2, 3]]
+        factors = cnf_factors(3, clauses)
+        direct = solve_bdd_cnf(3, clauses)
+        table = solve_bdd(factors, nvars=3)
+        self.assertEqual(direct.sat, table.sat)
+        self.assertTrue(verify_bdd_trace(direct.trace, factors))
+        self.assertIsNotNone(direct.trace.clause_inputs)
+        if direct.sat:
+            assert direct.model is not None
+            self.assertTrue(all(evaluate_relation(rel, direct.model) for rel in factors))
 
     def test_bdd_parity_is_small(self) -> None:
         m = BDDManager(range(8))

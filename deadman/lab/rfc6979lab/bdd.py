@@ -23,6 +23,7 @@ try:
         _component_order,
         _normalize_relation,
         _validate_order,
+        cnf_factors,
         evaluate_relation,
     )
 except ImportError:
@@ -32,6 +33,7 @@ except ImportError:
         _component_order,
         _normalize_relation,
         _validate_order,
+        cnf_factors,
         evaluate_relation,
     )
 
@@ -306,6 +308,37 @@ class BDDManager:
         high = self.from_relation(Relation(rest, high_table))
         return self.mk(level, low, high)
 
+    def from_literal(self, literal: int) -> int:
+        """Build a BDD edge directly from a 1-based DIMACS literal."""
+
+        literal = int(literal)
+        if literal == 0:
+            raise ValueError("literal 0 is not a variable")
+        root = self.var(abs(literal) - 1)
+        return root if literal > 0 else self.neg(root)
+
+    def from_clause(self, clause: Sequence[int]) -> int:
+        """Build a clause BDD directly, without a truth-table intermediate."""
+
+        root = 0
+        for literal in clause:
+            root = self.or_(root, self.from_literal(int(literal)))
+            if root == 1:
+                break
+        return root
+
+    def from_cnf(self, nvars: int, clauses: Iterable[Sequence[int]]) -> tuple[int, ...]:
+        """Build clause roots directly from a CNF."""
+
+        roots = []
+        for clause in clauses:
+            for literal in clause:
+                variable = abs(int(literal)) - 1
+                if int(literal) == 0 or variable >= nvars:
+                    raise ValueError(f"literal {literal} is outside nvars={nvars}")
+            roots.append(self.from_clause(clause))
+        return tuple(roots)
+
 
 @dataclass(frozen=True)
 class BDDStep:
@@ -332,6 +365,7 @@ class BDDProofTrace:
     nvars: int
     model: tuple[bool, ...] | None
     sat: bool
+    clause_inputs: tuple[tuple[int, ...], ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -387,7 +421,16 @@ def verify_bdd_trace(
                 return False
 
         manager = BDDManager(trace.order)
-        roots = tuple(manager.from_relation(rel) for rel in inputs)
+        if trace.clause_inputs is not None:
+            clauses = trace.clause_inputs
+            if not isinstance(clauses, tuple) or len(clauses) != len(inputs):
+                return False
+            clause_relations = [_normalize_relation(rel) for rel in cnf_factors(trace.nvars, clauses)]
+            if clause_relations != inputs:
+                return False
+            roots = tuple(manager.from_cnf(trace.nvars, clauses))
+        else:
+            roots = tuple(manager.from_relation(rel) for rel in inputs)
         if roots != trace.input_roots:
             return False
         known = set(roots)
@@ -436,29 +479,17 @@ def verify_bdd_trace(
         return False
 
 
-def solve_bdd(
-    factors: Iterable[Relation | tuple[Sequence[int], int]],
-    nvars: int | None = None,
-    order: Sequence[int] | None = None,
-    method: str = "minfill",
+def _solve_bdd_roots(
+    manager: BDDManager,
+    roots: Sequence[int],
+    relations: Sequence[Relation],
+    order: Sequence[int],
+    nvars: int,
+    *,
+    clause_inputs: tuple[tuple[int, ...], ...] | None = None,
     verify: bool = True,
 ) -> BDDSolveResult:
-    """Solve a factor system by exact BDD bucket elimination."""
-
-    relations = [_normalize_relation(_coerce_relation(f)) for f in factors]
-    relevant = sorted({v for rel in relations for v in rel.scope})
-    max_var = max(relevant) + 1 if relevant else 0
-    if nvars is None:
-        nvars = max_var
-    if nvars < max_var:
-        raise ValueError("nvars is smaller than the largest variable in the factors")
-    if order is None:
-        order = _component_order(relations, None, method)
-    else:
-        order = _validate_order(order, set(relevant))
-
-    manager = BDDManager(order)
-    roots = [manager.from_relation(rel) for rel in relations]
+    roots = [int(root) for root in roots]
     active: list[tuple[int, set[int]]] = [
         (root, set(manager.support_vars(root))) for root in roots
     ]
@@ -512,6 +543,7 @@ def solve_bdd(
         nvars=nvars,
         model=model,
         sat=sat,
+        clause_inputs=clause_inputs,
     )
     if verify and not verify_bdd_trace(trace, relations):
         raise RuntimeError("internal error: BDD trace failed verification")
@@ -526,4 +558,63 @@ def solve_bdd(
         n_steps=len(trace_steps),
         node_count=manager.node_count,
         trace=trace,
+    )
+
+
+def solve_bdd(
+    factors: Iterable[Relation | tuple[Sequence[int], int]],
+    nvars: int | None = None,
+    order: Sequence[int] | None = None,
+    method: str = "minfill",
+    verify: bool = True,
+) -> BDDSolveResult:
+    """Solve a factor system by exact BDD bucket elimination."""
+
+    relations = [_normalize_relation(_coerce_relation(f)) for f in factors]
+    relevant = sorted({v for rel in relations for v in rel.scope})
+    max_var = max(relevant) + 1 if relevant else 0
+    if nvars is None:
+        nvars = max_var
+    if nvars < max_var:
+        raise ValueError("nvars is smaller than the largest variable in the factors")
+    if order is None:
+        order = _component_order(relations, None, method)
+    else:
+        order = _validate_order(order, set(relevant))
+
+    manager = BDDManager(order)
+    roots = [manager.from_relation(rel) for rel in relations]
+    return _solve_bdd_roots(manager, roots, relations, order, nvars, verify=verify)
+
+
+def solve_bdd_cnf(
+    nvars: int,
+    clauses: Iterable[Sequence[int]],
+    order: Sequence[int] | None = None,
+    method: str = "minfill",
+    verify: bool = True,
+) -> BDDSolveResult:
+    """Solve a CNF using direct clause-to-BDD construction."""
+
+    clause_list = tuple(tuple(int(literal) for literal in clause) for clause in clauses)
+    relations = [_normalize_relation(rel) for rel in cnf_factors(nvars, clause_list)]
+    relevant = sorted({v for rel in relations for v in rel.scope})
+    max_var = max(relevant) + 1 if relevant else 0
+    if nvars < max_var:
+        raise ValueError("nvars is smaller than the largest variable in the clauses")
+    if order is None:
+        order = _component_order(relations, None, method)
+    else:
+        order = _validate_order(order, set(relevant))
+
+    manager = BDDManager(order)
+    roots = list(manager.from_cnf(nvars, clause_list))
+    return _solve_bdd_roots(
+        manager,
+        roots,
+        relations,
+        order,
+        nvars,
+        clause_inputs=clause_list,
+        verify=verify,
     )
