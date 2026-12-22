@@ -21,6 +21,22 @@ is gone should fire Continuity. Firing both is the default only when the
 evidence is behavioural (missed heartbeats **and** unreachable contact for 2×
 the grace period), never merely "the server is down".
 
+### Tier 1 — intent marker (added 2026-12-22)
+
+A deliberately cheap public signal that the operator is alive and intends the
+current baseline to be visible, without firing Continuity or opening the sealed
+ref:
+
+* push the updated `lighthouse` branch to the primary remote;
+* push an annotated tag `intent-YYYY-MM-DD` whose message is machine-readable:
+  first line `intent`, then `utc: <ISO8601 Z>`, then `lighthouse: <commit>`;
+* refresh the durable `lighthouse.bundle` / `lighthouse.patch` mirrors beside
+  the tree and their hashes.
+
+It is not a heartbeat (it does not reset or shorten the heartbeat deadline), it
+is not T1/T2, it does not publish `ANNOUNCE.md`, and it does not open `onepiece`.
+Keep the marker in history after any later release.
+
 ## 2. Heartbeat (the liveness signal)
 
 Cadence: **72 h**. Grace: **24 h**. Beacon: a signed, public, push-free blob the
@@ -129,6 +145,7 @@ the result into `SWITCH.md` §9. A switch with no dry-run record is a wish.
 | 2026-12-10 | tree assembled, Lean 4.36.0 compiled, sample audited | operator | armed locally |
 | 2026-12-11 | watchdog.py selftest 8/8; fail-open ratified; T0 beat pushed | operator | **armed** — heartbeat cadence live (`beat` ≤ 60 h, hard 72 h + grace) |
 | 2026-12-11 | remote branch deleted, tags survived; branch restored + fresh beat | operator | **armed** — anchor moved to restoration beat; tags confirmed durable |
+| 2026-12-22 | Tier 1 intent marker; updated lighthouse branch shipped; onepiece kept sealed | operator | `intent-2026-12-22` pushed; branch `lighthouse` updated; mirrors refreshed |
 | ⟨`…`⟩ | dry run (continuity) | ⟨`…`⟩ | ⟨`…`⟩ |
 | ⟨`…`⟩ | first heartbeat tag | ⟨`…`⟩ | ⟨`…`⟩ |
 
