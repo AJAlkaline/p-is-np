@@ -64,6 +64,7 @@ class BDDManager:
         self._apply_cache: dict[tuple[str, int, int], int] = {}
         self._exists_cache: dict[tuple[int, int], int] = {}
         self._support_cache: dict[int, frozenset[int]] = {}
+        self._relation_cache: dict[tuple[tuple[int, ...], int], int] = {}
         for var in variables or ():
             self.ensure_var(var)
 
@@ -287,6 +288,10 @@ class BDDManager:
             return 0
         if relation.is_true:
             return 1
+        key = (relation.scope, relation.table)
+        cached = self._relation_cache.get(key)
+        if cached is not None:
+            return cached
         for var in relation.scope:
             self.ensure_var(var)
         scope = relation.scope
@@ -308,7 +313,9 @@ class BDDManager:
                 high_table |= 1 << index
         low = self.from_relation(Relation(rest, low_table))
         high = self.from_relation(Relation(rest, high_table))
-        return self.mk(level, low, high)
+        root = self.mk(level, low, high)
+        self._relation_cache[key] = root
+        return root
 
     def from_literal(self, literal: int) -> int:
         """Build a BDD edge directly from a 1-based DIMACS literal."""
