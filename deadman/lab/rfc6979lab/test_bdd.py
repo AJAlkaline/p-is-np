@@ -1,12 +1,13 @@
 """Tests for the compressed ROBDD backend."""
 from __future__ import annotations
 
+from dataclasses import replace
 import itertools
 import random
 import unittest
 
 try:
-    from .bdd import BDDManager, solve_bdd
+    from .bdd import BDDManager, solve_bdd, verify_bdd_trace
     from .consolidation import (
         Circuit,
         Relation,
@@ -16,7 +17,7 @@ try:
         solve_cnf,
     )
 except ImportError:
-    from bdd import BDDManager, solve_bdd
+    from bdd import BDDManager, solve_bdd, verify_bdd_trace
     from consolidation import (
         Circuit,
         Relation,
@@ -145,12 +146,33 @@ class BDDTests(unittest.TestCase):
         assert result.model is not None
         self.assertTrue(all(evaluate_relation(rel, result.model) for rel in c.factors))
 
+    def test_bdd_trace_verification_and_tamper(self) -> None:
+        factors = cnf_factors(3, [[1, 2], [-1, 2], [-2, 3]])
+        result = solve_bdd(factors, nvars=3)
+        self.assertTrue(result.sat)
+        self.assertTrue(verify_bdd_trace(result.trace, factors))
+        assert result.model is not None
+
+        bad_witness = replace(result.trace, model=(False, False, False))
+        self.assertFalse(verify_bdd_trace(bad_witness, factors))
+
+        first = result.trace.steps[0]
+        bad_step = replace(first, output=999999)
+        bad_steps = (bad_step, *result.trace.steps[1:])
+        bad_trace = replace(result.trace, steps=bad_steps)
+        self.assertFalse(verify_bdd_trace(bad_trace, factors))
+
+        unsat = solve_bdd(cnf_factors(2, [[1], [-1]]), nvars=2)
+        self.assertFalse(unsat.sat)
+        self.assertTrue(verify_bdd_trace(unsat.trace))
+
     def test_solve_bdd_unsat(self) -> None:
         factors = cnf_factors(2, [[1], [-1]])
         result = solve_bdd(factors, nvars=2)
         self.assertFalse(result.sat)
         self.assertIsNone(result.model)
         self.assertEqual(result.node_count, 1)
+        self.assertTrue(verify_bdd_trace(result.trace, factors))
 
 
 if __name__ == "__main__":
