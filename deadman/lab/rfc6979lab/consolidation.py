@@ -800,6 +800,11 @@ class Circuit:
     def solve(self, **kwargs) -> SolveResult:
         return solve(self.factors, nvars=self.nvars, **kwargs)
 
+    def solve_bdd(self, **kwargs):
+        from .bdd import solve_bdd_circuit
+
+        return solve_bdd_circuit(self, **kwargs)
+
 
 def cnf_factors(nvars: int, clauses: Iterable[Sequence[int]]) -> list[Relation]:
     """Convert DIMACS-style clauses (1-based literals) to factors."""

@@ -119,7 +119,7 @@ class BDDTests(unittest.TestCase):
         g2 = c.xor_(g1, d)
         g3 = c.ite(b, g2, a)
         c.assert_(c.or_(g3, c.const(True)))
-        direct = solve_bdd_circuit(c)
+        direct = c.solve_bdd()
         table = solve_bdd(c.factors, nvars=c.nvars)
         self.assertEqual(direct.sat, table.sat)
         self.assertTrue(verify_bdd_trace(direct.trace, c.factors))
