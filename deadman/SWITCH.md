@@ -37,6 +37,28 @@ It is not a heartbeat (it does not reset or shorten the heartbeat deadline), it
 is not T1/T2, it does not publish `ANNOUNCE.md`, and it does not open `onepiece`.
 Keep the marker in history after any later release.
 
+### Tier 1.5 - declared intent (added 2026-12-22)
+
+A stronger public signal than the Tier 1 intent marker, still below
+Continuity: the operator declares a visible checkpoint, names its boundary, and
+commits to a short visibility horizon without publishing `ANNOUNCE.md` or
+opening `onepiece`.
+
+* merge the intended work into `lighthouse` and push it;
+* add or update a short `STATUS.md` in `deadman/` stating: alive, what changed,
+  the current boundary (including "`onepiece` remains sealed"), and the next
+  checkpoint;
+* push an annotated tag `intent2-YYYY-MM-DD` whose message is machine-readable:
+  first line `intent2`, then `utc: <ISO8601 Z>`, then `lighthouse: <commit>`,
+  `status: declared`, and `hold_through: <ISO8601 Z>`;
+* refresh the durable `lighthouse.bundle` / `lighthouse.patch` mirrors and
+  their hashes.
+
+Tier 1.5 does not publish `ANNOUNCE.md`, does not open `onepiece`, and does not
+reset or shorten the heartbeat deadline. `hold_through` is a visibility
+commitment only and does not alter watchdog timing. It is an intent escalation,
+not a T1/T2 release trigger; the heartbeat remains the liveness signal.
+
 ## 2. Heartbeat (the liveness signal)
 
 Cadence: **72 h**. Grace: **24 h**. Beacon: a signed, public, push-free blob the
@@ -146,6 +168,7 @@ the result into `SWITCH.md` §9. A switch with no dry-run record is a wish.
 | 2026-12-11 | watchdog.py selftest 8/8; fail-open ratified; T0 beat pushed | operator | **armed** — heartbeat cadence live (`beat` ≤ 60 h, hard 72 h + grace) |
 | 2026-12-11 | remote branch deleted, tags survived; branch restored + fresh beat | operator | **armed** — anchor moved to restoration beat; tags confirmed durable |
 | 2026-12-22 | Tier 1 intent marker; updated lighthouse branch shipped; onepiece kept sealed | operator | `intent-2026-12-22` pushed; branch `lighthouse` updated; mirrors refreshed |
+| 2026-12-22 | Tier 1.5 declared intent; consolidation implementation checkpoint; onepiece remains sealed | operator | `intent2-2026-12-22` pushed; `lighthouse` includes `STATUS.md`; mirrors refreshed |
 | ⟨`…`⟩ | dry run (continuity) | ⟨`…`⟩ | ⟨`…`⟩ |
 | ⟨`…`⟩ | first heartbeat tag | ⟨`…`⟩ | ⟨`…`⟩ |
 
