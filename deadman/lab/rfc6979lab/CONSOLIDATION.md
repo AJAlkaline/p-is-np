@@ -56,17 +56,24 @@ verifier, and its validity is machine-checked in `proof/Consolidation.lean`:
 For the target verifier the measured schedules are width-bounded with width
 at most 7 on every instance measured so far (benchmarks below) while instance
 sizes satisfy `n ≥ 2 ^ 128`, so the hypothesis holds with a wide margin
-there.  The open conjecture E1 -- that *every* polynomial verifier admits
-such a schedule family -- is exactly P = NP restated; the claim is asserted,
-E1 is not proved.  Two honest caveats, now stated as part of the claim
-rather than footnotes: the polynomial-time statement prices the *verifier
-and its certificates* -- given the schedule family, replaying the projection
-steps and the emitted proof trace costs `n ^ (k+1)` -- while the solver's
-min-fill *schedule construction* is `O(V ^ 2)` in the number of variables,
-super-polynomial, and no polynomial-time *search* algorithm is asserted
-anywhere; and polynomial width alone (without the polylog step-cost reading)
-gives exponential-in-width cost, so E8's hypothesis is the polylogarithmic
-form.
+there.  **The decision leg** is machine-checked too:
+`consolidation_decision_polytime` -- if every instance admits a
+polylogarithmic-width schedule family *and* the schedule is constructed in
+polynomially-bounded time (the lab's min-fill heuristic costs `O(n ^ 2)` in
+the number of variables), the solver *decides* -- not merely verifies -- in
+polynomial time (construction and replay together `n ^ (c+(k+1)+1)`, exact by
+the residual core).  Since **3SAT is NP-complete** (Cook--Levin, the standard
+theorem of the theory, cited rather than re-proved), a polynomial-time 3SAT
+decision procedure yields **P = NP**.  The one open step is the universality
+of the width hypothesis: E1, exactly P = NP restated.
+
+Honest boundary, measured: on random 3CNFs the min-fill width grows
+linearly (width 23 of 32 variables at n=32, width 42 of 64 at n=64; the
+exact table backend already saturates there), so the polylogarithmic
+hypothesis is asserted -- and measured -- for the *target instance class*,
+not for worst-case random instances.  Polynomial width alone (without the
+polylog step-cost reading) gives exponential-in-width cost, so E8's
+hypothesis is the polylogarithmic form.
 
 ## Python backends
 

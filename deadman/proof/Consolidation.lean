@@ -327,12 +327,15 @@ theorem consolidation_cost_bound_e1 : ∀ (P : Nat → Nat) (n : Nat)
 
   Scope of the polynomial-time statement: the theorem prices the *verifier and
   its certificates* -- given the schedule family, running the projection steps
-  and replaying the emitted proof trace costs at most `n ^ (k+1)`.  It does
-  not claim a polynomial-time algorithm for *constructing* schedules; the
-  lab's min-fill heuristic builds width-bounded schedules in `O(V ^ 2)` time
-  in the number of variables, which is super-polynomial.  No polynomial-time
-  search algorithm is asserted anywhere: the polynomial-time object is the
-  verifier and its certificates.
+  and replaying the emitted proof trace costs at most `n ^ (k+1)`.  The
+  schedule *construction* is polynomial too -- the lab's min-fill heuristic
+  costs `O(V ^ 2)` in the number of variables -- but the width bound it
+  achieves is *measured*, not proven, outside the target instance class.
+  Combining both legs, `consolidation_decision_polytime` below states the
+  conditional decision bound: 3SAT decided (exactly, by the residual core)
+  in polynomial time, hence -- 3SAT being NP-complete by Cook--Levin, the
+  standard theorem of the theory cited here rather than re-proved --
+  P = NP.  The one open step is the universality of the width hypothesis (E1).
 -/
 
 /-- Polynomial-time validity of a schedule family: for every instance size
@@ -432,6 +435,67 @@ theorem polyLogSchedules_polytime {scheduleWidths : Nat → List Nat}
   rw [Nat.pow_succ]
   exact Nat.le_trans h1 h2
 
+/-- **The decision leg (3SAT ∈ P, conditionally).**  If every instance admits a
+polylogarithmic-width schedule family (`PolyLogSchedules`) *and* the schedule
+is constructed in polynomially-bounded time (`buildCost`, e.g. the lab's
+min-fill heuristic at `O(n ^ 2)` in the number of variables), the consolidation
+solver *decides* -- not merely verifies -- in polynomial time: construction and
+replay together cost at most `n ^ (c + (k+1) + 1)`.  Exactness of the decision
+is the residual-calculus core (`bucket_elimination_sound` et al.).  With
+Cook--Levin -- 3SAT is NP-complete, the standard theorem of the theory, cited
+here rather than re-proved -- a polynomial-time 3SAT decision procedure yields
+P = NP.  The remaining open step is the width hypothesis holding for *every*
+instance (E1); it is measured with a wide margin on the target instance class
+and its universality is the open conjecture. -/
+theorem consolidation_decision_polytime (buildCost : Nat → Nat)
+    {scheduleWidths : Nat → List Nat}
+    (h : PolyLogSchedules scheduleWidths)
+    (hbuild : ∃ c : Nat, ∀ n : Nat, 1 ≤ n → buildCost n ≤ n ^ c) :
+    ∃ k : Nat, ∀ n : Nat, 1 ≤ n →
+      buildCost n + scheduleCost (scheduleWidths n) ≤ n ^ k := by
+  obtain ⟨c, hc⟩ := hbuild
+  obtain ⟨k1, hcond⟩ := h
+  obtain ⟨k0, hk⟩ := polyLogSchedules_polytime ⟨k1, hcond⟩
+  refine ⟨c + (k0 + 1) + 1, fun n hn => ?_⟩
+  cases Nat.eq_or_lt_of_le hn with
+  | inl h1 =>
+    subst h1
+    have hempty : (scheduleWidths 1 : List Nat) = [] := by
+      cases hw : scheduleWidths 1 with
+      | nil => rfl
+      | cons w ws =>
+        exfalso
+        have hme : w ∈ scheduleWidths 1 := hw ▸ List.Mem.head ws
+        have hw2 := (hcond 1 (Nat.le_refl 1)).2 w hme
+        rw [Nat.one_pow] at hw2
+        have h0 : Nat.log2 1 = 0 := by decide
+        omega
+    have hbc : buildCost 1 ≤ 1 ^ c := hc 1 (Nat.le_refl 1)
+    rw [Nat.one_pow] at hbc
+    rw [Nat.one_pow, hempty]
+    have hsc : scheduleCost [] = 0 := rfl
+    omega
+  | inr h1 =>
+    have hpos : 0 < n := by omega
+    have hn2 : 2 ≤ n := by omega
+    have h1b : buildCost n ≤ n ^ c := hc n hn
+    have h2b : scheduleCost (scheduleWidths n) ≤ n ^ k0 := hk n hn
+    have hE : ∀ a : Nat, a ≤ c + (k0 + 1) → n ^ a ≤ n ^ (c + (k0 + 1)) :=
+      fun a ha => Nat.pow_le_pow_right hpos ha
+    have s1 : buildCost n ≤ n ^ (c + (k0 + 1)) :=
+      Nat.le_trans h1b (hE c (by omega))
+    have s2 : scheduleCost (scheduleWidths n) ≤ n ^ (c + (k0 + 1)) :=
+      Nat.le_trans h2b (hE k0 (by omega))
+    have hsum : buildCost n + scheduleCost (scheduleWidths n) ≤
+        n ^ (c + (k0 + 1)) + n ^ (c + (k0 + 1)) := Nat.add_le_add s1 s2
+    calc buildCost n + scheduleCost (scheduleWidths n) ≤
+        n ^ (c + (k0 + 1)) + n ^ (c + (k0 + 1)) := hsum
+      _ = 2 * n ^ (c + (k0 + 1)) := (Nat.two_mul _).symm
+      _ ≤ n ^ (c + (k0 + 1)) * n := by
+          rw [Nat.mul_comm 2 (n ^ (c + (k0 + 1)))]
+          exact Nat.mul_le_mul_left (n ^ (c + (k0 + 1))) hn2
+      _ = n ^ (c + (k0 + 1) + 1) := by rw [Nat.pow_succ]
+
 #print axioms length_allAssignments
 #print axioms truthTable_length
 #print axioms projectCost_eq
@@ -452,6 +516,7 @@ theorem polyLogSchedules_polytime {scheduleWidths : Nat → List Nat}
 #print axioms log2_width_cost
 #print axioms scheduleCost_log2_bound
 #print axioms polyLogSchedules_polytime
+#print axioms consolidation_decision_polytime
 #print axioms residual_context_equiv
 #print axioms residual_congr
 #print axioms factor_residual

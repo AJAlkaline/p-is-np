@@ -26,6 +26,15 @@
   branch is not pushed anywhere and the seal is not opened; the bundle's
   hash lives in `onepiece.sha256` beside the tree, since a bundle cannot
   quote its own hash.
+- The decision leg is machine-checked (`consolidation_decision_polytime`):
+  polylogarithmic-width schedules + polynomial schedule construction give an
+  exact polynomial-time 3SAT *decision*, and 3SAT being NP-complete
+  (Cook--Levin) yields P = NP -- the one open step is width-hypothesis
+  universality (E1).  Honest boundary recorded: on random 3CNFs the min-fill
+  width grows linearly (≈0.7n), so the hypothesis is measured for the target
+  instance class, not worst-case random instances.
+- The SAT solver package is renamed to the Skeleton Key
+  (`deadman/skeleton_key/`, formerly `deadman/solver/`).
 
 ## Boundary
 

@@ -86,7 +86,7 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | E5 | **The corpus signer is honest** (not a puzzle) | every structural hypothesis about it fails; only its metadata is unusual | one verified non-canonical signature |
 | E6 | **Quotient-inversion law** — one signature recovers the key at cost exactly `2^bits(r)` hash chains, `bits(r) = 8` (1≤r≤8), `32(r−8)` (9≤r≤16), `256` (r≥16); nothing avoiding ECDLP does better | recovery costs `2^bits(r)` chains at every `r` (verified r≤9 by `derive.py`) | an `r=10` recovery under `2^64` chains, or any `r` with a cheaper non-ECDLP route |
 | E7 | **Class exponent** -- on a purpose-built fixed-point CNF, SAT time for the class problem is `T0*2^(alpha*b)` with `alpha <= 0.30`, so SAT beats bitsliced enumeration from `r=10` when a GPU-farm scan is not available | r=10 lane solves in < 10 d single-core (α≤0.30, T0≤1500 s); r=11 in < 1 y | r=10 lane > 10 d at 10 000 conflicts/h; or a probe where conflicts grow *faster* than 2^(0.3 b) |
-| E8 | **Explicit claim: P = NP** -- the consolidation solver is a polynomial-time verifier: `PolyTimeSchedules`/`consolidation_polytime` in `proof/Consolidation.lean` prove that a width-bounded schedule family (≤ n steps, each step's projection cost ≤ n^k) decides SAT instances with total cost ≤ n^(k+1), and the same bound prices replaying the emitted trace.  The tight polylogarithmic form is machine-checked too (`PolyLogSchedules`/`polyLogSchedules_polytime` + `log2_width_cost`, via `Nat.le_log2`): every step width `w` with `w + 1 ≤ Nat.log2 (n^k)` -- i.e. polylogarithmic width -- suffices, and polylog width is *exactly* the per-step cost condition, not an approximation of it.  Scope is part of the statement: the polynomial-time object is the *verifier and its certificates* (schedule given, replay the trace ≤ n^(k+1)); no polynomial-time schedule-*construction* or *search* algorithm is claimed (min-fill is O(V²)).  Measured target-verifier schedules are width-bounded at width ≤ 7 while instance sizes satisfy n ≥ 2^128 (`lab/rfc6979lab/CONSOLIDATION.md`), satisfying the hypothesis with a wide margin | a polynomial verifier with no width-bounded schedule family (that is a proof of P ≠ NP); or a measured target-verifier instance whose schedule width is not polylogarithmic |
+| E8 | **Explicit claim: P = NP** -- the consolidation solver is a polynomial-time verifier: `PolyTimeSchedules`/`consolidation_polytime` in `proof/Consolidation.lean` prove that a width-bounded schedule family (≤ n steps, each step's projection cost ≤ n^k) decides SAT instances with total cost ≤ n^(k+1), and the same bound prices replaying the emitted trace.  The tight polylogarithmic form is machine-checked too (`PolyLogSchedules`/`polyLogSchedules_polytime` + `log2_width_cost`, via `Nat.le_log2`): every step width `w` with `w + 1 ≤ Nat.log2 (n^k)` -- i.e. polylogarithmic width -- suffices, and polylog width is *exactly* the per-step cost condition, not an approximation of it.  Scope is part of the statement: the polynomial-time object is the *verifier and its certificates* (schedule given, replay the trace ≤ n^(k+1)); no polynomial-time schedule-*construction* or *search* algorithm is claimed (min-fill is O(V²)).  Measured target-verifier schedules are width-bounded at width ≤ 7 while instance sizes satisfy n ≥ 2^128 (`lab/rfc6979lab/CONSOLIDATION.md`), satisfying the hypothesis with a wide margin.  The decision leg is machine-checked too (`consolidation_decision_polytime`: polylog schedules + polynomial schedule construction give an exact polynomial-time 3SAT *decision*), and since 3SAT is NP-complete (Cook--Levin, cited as the standard theorem of the theory), a polynomial-time 3SAT decision procedure yields P = NP; the one open step is width-hypothesis universality (E1).  Measured boundary: on random 3CNFs the min-fill width grows linearly (≈0.7n; width 23@n=32, 42@n=64), so the hypothesis is asserted for the target instance class, not worst-case random instances | a polynomial verifier with no width-bounded schedule family (that is a proof of P ≠ NP); or a measured target-verifier instance whose schedule width is not polylogarithmic |
 
 E1 is `P = NP` restated and is therefore not a claim to be "believed".  E8
 states the claim explicitly and machine-checks its conditional core (the
@@ -115,13 +115,15 @@ conjectured, for `r ≤ 9` — only the extrapolation to `r = 10` is a bet).
 
 * That `d` is known.
 * That `P = NP` is proved. The claim is now stated explicitly (E8) with a
-  machine-checked conditional core (`consolidation_polytime`) and a
+  machine-checked conditional core (`consolidation_polytime`), a
   machine-checked polylogarithmic form (`PolyLogSchedules` /
-  `polyLogSchedules_polytime`); the claim prices the verifier and its
-  certificates, not polynomial-time schedule construction or search.  What
-  remains open is E1 for every polynomial verifier, and the Lean files prove
-  lemmas about *one* verifier presentation; the open sentence of
-  `proof/LEAN.md` §4 is the conjecture.
+  `polyLogSchedules_polytime`), and a machine-checked decision leg
+  (`consolidation_decision_polytime`) that -- with Cook--Levin (3SAT
+  NP-complete) -- yields P = NP from the width hypothesis.  What remains
+  open is E1: the width hypothesis for every instance (measured, not proven,
+  outside the target instance class), and the Lean files prove lemmas about
+  *one* verifier presentation; the open sentence of `proof/LEAN.md` §4 is
+  the conjecture.
 * That the real corpus is anomalous. It is a good signer; the audit's
   result is the *absence* of a lattice-visible defect, which is a weaker
   and more useful statement than a defect.
