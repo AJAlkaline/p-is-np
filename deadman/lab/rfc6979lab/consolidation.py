@@ -433,6 +433,23 @@ class ProofTrace:
 
 
 @dataclass(frozen=True)
+class ResidualTrace:
+    relations: tuple[Relation, ...]
+    input_ids: tuple[int, ...]
+    steps: tuple[Step, ...]
+    result_id: int
+    order: tuple[int, ...]
+    step_widths: tuple[int, ...]
+    schedule_cost: int
+
+
+@dataclass(frozen=True)
+class ConsolidateResult:
+    relation: Relation
+    trace: ResidualTrace
+
+
+@dataclass(frozen=True)
 class SolveResult:
     sat: bool
     model: tuple[bool, ...] | None
@@ -674,6 +691,73 @@ def verify_trace(
         return False
 
 
+def verify_residual_trace(
+    trace: ResidualTrace,
+    factors: Sequence[Relation | tuple[Sequence[int], int]] | None = None,
+    boundary: Iterable[int] | None = None,
+) -> bool:
+    """Replay a residual trace and check its canonical boundary result."""
+
+    try:
+        if not isinstance(trace, ResidualTrace):
+            return False
+        relations = trace.relations
+        if not isinstance(relations, tuple) or not all(
+            isinstance(rel, Relation) for rel in relations
+        ):
+            return False
+        nrel = len(relations)
+
+        def valid_id(rid: int) -> bool:
+            return isinstance(rid, int) and 0 <= rid < nrel
+
+        if not valid_id(trace.result_id):
+            return False
+        if not all(valid_id(rid) for rid in trace.input_ids):
+            return False
+        if len(set(trace.order)) != len(trace.order):
+            return False
+
+        if factors is not None:
+            expected = sorted(
+                (rel.scope, rel.table)
+                for rel in (
+                    _normalize_relation(_coerce_relation(factor)) for factor in factors
+                )
+            )
+            got = sorted((relations[i].scope, relations[i].table) for i in trace.input_ids)
+            if expected != got:
+                return False
+
+        for step in trace.steps:
+            if not isinstance(step, Step):
+                return False
+            if not all(valid_id(rid) for rid in step.inputs) or not valid_id(step.output):
+                return False
+            inputs = [relations[i] for i in step.inputs]
+            if step.op == "and":
+                if step.var is not None:
+                    return False
+                derived = and_many(inputs)
+            elif step.op == "elim":
+                if step.var is None:
+                    return False
+                derived = exists_relation(and_many(inputs), step.var)
+            else:
+                return False
+            if derived != relations[step.output]:
+                return False
+
+        if not trace.steps or trace.steps[-1].output != trace.result_id:
+            return False
+        result = relations[trace.result_id]
+        if boundary is not None and not set(result.scope) <= set(boundary):
+            return False
+        return True
+    except (TypeError, ValueError, IndexError):
+        return False
+
+
 def consolidate(
     factors: Iterable[Relation | tuple[Sequence[int], int]],
     boundary: Iterable[int],
@@ -703,6 +787,50 @@ def consolidate(
     if any(v not in boundary_set for v in final_rel.scope):
         raise RuntimeError("consolidation left an internal variable")
     return final_rel
+
+
+def consolidate_with_trace(
+    factors: Iterable[Relation | tuple[Sequence[int], int]],
+    boundary: Iterable[int],
+    *,
+    method: str = "minfill",
+    verify: bool = True,
+) -> ConsolidateResult:
+    """Consolidate a factor system and return a replayable residual trace."""
+
+    relations = [_normalize_relation(_coerce_relation(f)) for f in factors]
+    boundary_set = set(boundary)
+    all_vars = {v for rel in relations for v in rel.scope}
+    order = _component_order(relations, all_vars - boundary_set, method)
+
+    store = RelationStore()
+    input_ids = tuple(store.intern(rel) for rel in relations)
+    active = [(rid, store[rid]) for rid in input_ids]
+    steps: list[Step] = []
+    active = _eliminate(store, active, order, steps)
+    if any(rel.scope and not set(rel.scope) <= boundary_set for _, rel in active):
+        raise RuntimeError("consolidation left an internal variable")
+    final_inputs = tuple(rid for rid, _ in active)
+    final_rel = and_many(store[rid] for rid in final_inputs)
+    final_id = store.intern(final_rel)
+    steps.append(Step("and", final_inputs, None, final_id))
+    step_widths = tuple(
+        store[step.output].arity for step in steps if step.op == "elim"
+    )
+    trace = ResidualTrace(
+        relations=store.relations,
+        input_ids=input_ids,
+        steps=tuple(steps),
+        result_id=final_id,
+        order=tuple(order),
+        step_widths=step_widths,
+        schedule_cost=schedule_cost(step_widths),
+    )
+    if any(v not in boundary_set for v in final_rel.scope):
+        raise RuntimeError("consolidation left an internal variable")
+    if verify and not verify_residual_trace(trace, relations, boundary):
+        raise RuntimeError("internal error: emitted residual trace failed verification")
+    return ConsolidateResult(relation=final_rel, trace=trace)
 
 
 def literal_value(lit: int, assignment: Callable[[int], bool]) -> bool:

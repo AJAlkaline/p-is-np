@@ -12,6 +12,7 @@ try:
         Circuit,
         Relation,
         consolidate,
+        consolidate_with_trace,
         cnf_factors,
         evaluate_relation,
         factor_components,
@@ -23,6 +24,7 @@ try:
         solve,
         solve_cnf,
         table_cost,
+        verify_residual_trace,
         verify_trace,
     )
 except ImportError:
@@ -30,6 +32,7 @@ except ImportError:
         Circuit,
         Relation,
         consolidate,
+        consolidate_with_trace,
         cnf_factors,
         evaluate_relation,
         factor_components,
@@ -41,6 +44,7 @@ except ImportError:
         solve,
         solve_cnf,
         table_cost,
+        verify_residual_trace,
         verify_trace,
     )
 
@@ -115,6 +119,18 @@ class ConsolidationTests(unittest.TestCase):
                     expected = True
                     break
             self.assertEqual(got, expected, (b0, b1))
+
+    def test_consolidate_with_trace(self) -> None:
+        c = Circuit()
+        x0, x1, w = c.input(), c.input(), c.input()
+        gate = c.and_(x0, w)
+        c.assert_(gate)
+        c.assert_(c.xor_(x1, gate))
+        boundary = (0, 1)
+        result = consolidate_with_trace(c.factors, boundary)
+        self.assertEqual(result.relation, consolidate(c.factors, boundary))
+        self.assertTrue(verify_residual_trace(result.trace, c.factors, boundary))
+        self.assertEqual(result.trace.step_widths[0], 2)
 
     def test_consolidation_preserves_closed_context(self) -> None:
         c = Circuit()
