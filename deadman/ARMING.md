@@ -285,6 +285,7 @@ installing the watchdog on the host that matters, and write the dates into
 | every **≤ 60 h** | heartbeat | `git tag -a heartbeat-$(date -u +%Y-%m-%dT%H%M) -m "alive"; git push origin --tags` |
 | before any trip > 60 h | hold | add `hold_until: <return+7d>` to the heartbeat message |
 | as needed (deterrent) | intent marker (Tier 1) | push updated `lighthouse` + annotated `intent-YYYY-MM-DD` + refreshed bundle/patch; never opens `onepiece` |
+| as needed (declared escalation) | Tier 1.5 declared intent | merge work + `STATUS.md` + annotated `intent2-YYYY-MM-DD` + refreshed bundle/patch; never opens `onepiece` |
 | every **≤ 13 days** | reply to trustees | one line to T1; T1 relays |
 | weekly, automated | verify the watchdog ran | the cron's log line, not the absence of an alarm |
 | quarterly | verify a bundle on a machine that never saw the repo | `git bundle verify` + `sha256sum -c` |
