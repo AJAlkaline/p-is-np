@@ -98,6 +98,33 @@ theorem elimination_order_swap {B X Y : Type} (R : B → X → Y → Prop) :
   · rintro ⟨x, y, h⟩
     exact ⟨y, x, h⟩
 
+/-- One bucket-elimination step: summarize a single factor's private witness,
+then eliminate its shared variable `x`; the closed solution set is preserved
+exactly. -/
+theorem bucket_step_residual {B X W : Type}
+    (R : B → X → W → Prop) (C : B → Prop) :
+    (∃ b x w, C b ∧ R b x w) ↔
+    (∃ b, C b ∧ Residual (fun b x => ∃ w, R b x w) b) := by
+  constructor
+  · rintro ⟨b, x, w, hC, hR⟩
+    exact ⟨b, hC, ⟨x, ⟨w, hR⟩⟩⟩
+  · rintro ⟨b, hC, ⟨x, ⟨w, hR⟩⟩⟩
+    exact ⟨b, x, w, hC, hR⟩
+
+/-- Bucket combine + eliminate soundness: two factors that share the eliminated
+variable `x` may first consolidate their private witnesses, then eliminate `x`
+as one bucket. -/
+theorem bucket_elimination_sound {B X W₁ W₂ : Type}
+    (R₁ : B → X → W₁ → Prop) (R₂ : B → X → W₂ → Prop)
+    (C : B → Prop) :
+    (∃ b x w₁ w₂, C b ∧ R₁ b x w₁ ∧ R₂ b x w₂) ↔
+    (∃ b, C b ∧ ∃ x, (∃ w₁, R₁ b x w₁) ∧ (∃ w₂, R₂ b x w₂)) := by
+  constructor
+  · rintro ⟨b, x, w₁, w₂, hC, h₁, h₂⟩
+    exact ⟨b, hC, x, ⟨w₁, h₁⟩, ⟨w₂, h₂⟩⟩
+  · rintro ⟨b, hC, x, ⟨w₁, h₁⟩, ⟨w₂, h₂⟩⟩
+    exact ⟨b, x, w₁, w₂, hC, h₁, h₂⟩
+
 /-- Monotonicity: a sound over-approximation of a component can only enlarge
 its residual. -/
 theorem residual_mono {B W : Type} {R S : B → W → Prop}
@@ -128,6 +155,8 @@ theorem total_residual_trivial {B : Type} :
 #print axioms two_component_consolidation
 #print axioms residual_with_context
 #print axioms elimination_order_swap
+#print axioms bucket_step_residual
+#print axioms bucket_elimination_sound
 #print axioms residual_mono
 #print axioms closed_residual_complete
 #print axioms total_residual_trivial

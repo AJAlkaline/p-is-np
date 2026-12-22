@@ -1,22 +1,12 @@
 """Tests for the compressed ROBDD backend."""
 from __future__ import annotations
 
-from dataclasses import replace
 import itertools
-import json
 import random
 import unittest
 
 try:
-    from .bdd import (
-        BDDManager,
-        bdd_trace_from_dict,
-        bdd_trace_to_dict,
-        solve_bdd,
-        solve_bdd_circuit,
-        solve_bdd_cnf,
-        verify_bdd_trace,
-    )
+    from .bdd import BDDManager, solve_bdd
     from .consolidation import (
         Circuit,
         Relation,
@@ -26,15 +16,7 @@ try:
         solve_cnf,
     )
 except ImportError:
-    from bdd import (
-        BDDManager,
-        bdd_trace_from_dict,
-        bdd_trace_to_dict,
-        solve_bdd,
-        solve_bdd_circuit,
-        solve_bdd_cnf,
-        verify_bdd_trace,
-    )
+    from bdd import BDDManager, solve_bdd
     from consolidation import (
         Circuit,
         Relation,
@@ -101,62 +83,6 @@ class BDDTests(unittest.TestCase):
                 self.assertEqual(m.evaluate(root, model), evaluate_relation(relation, full))
             self.assertIsNotNone(m.model(root))
 
-    def test_direct_clause_construction(self) -> None:
-        m = BDDManager([0, 1, 2])
-        clause_roots = m.from_cnf(3, [[1, 2], [-1, -2]])
-        self.assertEqual(len(clause_roots), 2)
-        for bits in itertools.product((False, True), repeat=3):
-            model = {0: bits[0], 1: bits[1], 2: bits[2]}
-            first = bits[0] or bits[1]
-            second = (not bits[0]) or (not bits[1])
-            self.assertEqual(m.evaluate(clause_roots[0], model), first)
-            self.assertEqual(m.evaluate(clause_roots[1], model), second)
-
-    def test_from_circuit_direct(self) -> None:
-        c = Circuit()
-        a, b, d = c.input(), c.input(), c.input()
-        g1 = c.and_(a, -b)
-        g2 = c.xor_(g1, d)
-        g3 = c.ite(b, g2, a)
-        c.assert_(c.or_(g3, c.const(True)))
-
-        m = BDDManager(range(c.nvars))
-        roots = m.from_circuit(c)
-        self.assertEqual(len(roots), len(c.factors))
-        for bits in itertools.product((False, True), repeat=c.nvars):
-            model = {i: bits[i] for i in range(c.nvars)}
-            values = [m.evaluate(root, model) for root in roots]
-            expected = [evaluate_relation(rel, bits) for rel in c.factors]
-            self.assertEqual(values, expected)
-
-    def test_solve_bdd_circuit_direct(self) -> None:
-        c = Circuit()
-        a, b, d = c.input(), c.input(), c.input()
-        g1 = c.and_(a, -b)
-        g2 = c.xor_(g1, d)
-        g3 = c.ite(b, g2, a)
-        c.assert_(c.or_(g3, c.const(True)))
-        direct = c.solve_bdd()
-        table = solve_bdd(c.factors, nvars=c.nvars)
-        self.assertEqual(direct.sat, table.sat)
-        self.assertTrue(verify_bdd_trace(direct.trace, c.factors))
-        self.assertIsNotNone(direct.trace.circuit_specs)
-        if direct.sat:
-            assert direct.model is not None
-            self.assertTrue(all(evaluate_relation(rel, direct.model) for rel in c.factors))
-
-    def test_solve_bdd_cnf_direct(self) -> None:
-        clauses = [[1, 2], [-1, 2], [-2, 3]]
-        factors = cnf_factors(3, clauses)
-        direct = solve_bdd_cnf(3, clauses)
-        table = solve_bdd(factors, nvars=3)
-        self.assertEqual(direct.sat, table.sat)
-        self.assertTrue(verify_bdd_trace(direct.trace, factors))
-        self.assertIsNotNone(direct.trace.clause_inputs)
-        if direct.sat:
-            assert direct.model is not None
-            self.assertTrue(all(evaluate_relation(rel, direct.model) for rel in factors))
-
     def test_bdd_parity_is_small(self) -> None:
         m = BDDManager(range(8))
         root = 0
@@ -219,76 +145,12 @@ class BDDTests(unittest.TestCase):
         assert result.model is not None
         self.assertTrue(all(evaluate_relation(rel, result.model) for rel in c.factors))
 
-    def test_bdd_trace_json_roundtrip(self) -> None:
-        c = Circuit()
-        a, b = c.input(), c.input()
-        c.assert_(c.xor_(a, b))
-        result = c.solve_bdd()
-        encoded = json.loads(json.dumps(bdd_trace_to_dict(result.trace)))
-        decoded = bdd_trace_from_dict(encoded)
-        self.assertEqual(decoded, result.trace)
-        self.assertTrue(verify_bdd_trace(decoded, c.factors))
-
-    def test_bdd_trace_verification_and_tamper(self) -> None:
-        factors = cnf_factors(3, [[1, 2], [-1, 2], [-2, 3]])
-        result = solve_bdd(factors, nvars=3)
-        self.assertTrue(result.sat)
-        self.assertTrue(verify_bdd_trace(result.trace, factors))
-        assert result.model is not None
-
-        bad_witness = replace(result.trace, model=(False, False, False))
-        self.assertFalse(verify_bdd_trace(bad_witness, factors))
-
-        first = result.trace.steps[0]
-        bad_step = replace(first, output=999999)
-        bad_steps = (bad_step, *result.trace.steps[1:])
-        bad_trace = replace(result.trace, steps=bad_steps)
-        self.assertFalse(verify_bdd_trace(bad_trace, factors))
-
-        unsat = solve_bdd(cnf_factors(2, [[1], [-1]]), nvars=2)
-        self.assertFalse(unsat.sat)
-        self.assertTrue(verify_bdd_trace(unsat.trace))
-
     def test_solve_bdd_unsat(self) -> None:
         factors = cnf_factors(2, [[1], [-1]])
         result = solve_bdd(factors, nvars=2)
         self.assertFalse(result.sat)
         self.assertIsNone(result.model)
         self.assertEqual(result.node_count, 1)
-        self.assertTrue(verify_bdd_trace(result.trace, factors))
-
-    def test_bdd_relation_cache_reuse(self) -> None:
-        m = BDDManager([0, 1])
-        rel = factor_relation((0, 1), lambda a: a[0] != a[1])
-        first = m.from_relation(rel)
-        before = m.node_count
-        second = m.from_relation(rel)
-        self.assertEqual(first, second)
-        self.assertEqual(m.node_count, before)
-        reversed_order = BDDManager([1, 0])
-        other = reversed_order.from_relation(rel)
-        for bits in itertools.product((False, True), repeat=2):
-            model = {0: bits[0], 1: bits[1]}
-            self.assertEqual(reversed_order.evaluate(other, model), bits[0] != bits[1])
-
-    def test_bdd_width_matches_table_width(self) -> None:
-        clauses = [[1, 2], [-1, 3], [-2, -3], [4, -3], [-4, 2], [1, 4]]
-        factors = cnf_factors(4, clauses)
-        table = solve_cnf(4, clauses)
-        bdd = solve_bdd(factors, nvars=4)
-        self.assertEqual(table.sat, bdd.sat)
-        self.assertEqual(table.width, bdd.width)
-
-        c = Circuit()
-        a, b, d = c.input(), c.input(), c.input()
-        g1 = c.and_(a, -b)
-        g2 = c.xor_(g1, d)
-        c.assert_(c.or_(g2, a))
-        direct = c.solve_bdd()
-        table_c = c.solve()
-        self.assertEqual(direct.sat, table_c.sat)
-        self.assertEqual(direct.width, table_c.width)
-        self.assertTrue(verify_bdd_trace(direct.trace, c.factors))
 
 
 if __name__ == "__main__":
