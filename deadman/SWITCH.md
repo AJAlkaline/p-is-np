@@ -169,6 +169,7 @@ named `onepiece`, cut from the release commit, containing `onepiece/PLAN.md`
 and `onepiece/README.md`. It is **not pushed** and it is **not** a tag.
 
 * Artifact: `onepiece.bundle` beside this tree, hash in `onepiece.sha256`.
+* Archive mirror: https://archive.org/download/onepiece_20261222
 * Holders: the three trustees (§6), one copy each, in three jurisdictions.
 * Opening: contingency step 6 (§4). Continuity alone does **not** open it.
 * Rationale: a plan announced before it is carried out invites the

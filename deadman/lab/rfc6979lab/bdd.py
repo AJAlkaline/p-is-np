@@ -1,0 +1,400 @@
+"""bdd.py -- reduced ordered BDD backend for compressed canonical residuals.
+
+A ``BDDManager`` stores a canonical reduced ordered binary decision diagram
+with hash-consed nodes and complement edges.  The fixed variable order is the
+elimination order; equality of roots is canonical equality for that order.
+
+``solve_bdd`` performs the same exact bucket elimination as
+``consolidation.solve`` -- conjoin all factors containing a variable, then
+existentially quantify -- but keeps every intermediate residual as a BDD
+instead of an uncompressed truth table.  The final result is checked against a
+reconstructed model, so the backend is an independent implementation of the
+same residual semantics.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Iterable, Sequence
+
+try:
+    from .consolidation import (
+        Relation,
+        _coerce_relation,
+        _component_order,
+        _normalize_relation,
+        _validate_order,
+        evaluate_relation,
+    )
+except ImportError:
+    from consolidation import (
+        Relation,
+        _coerce_relation,
+        _component_order,
+        _normalize_relation,
+        _validate_order,
+        evaluate_relation,
+    )
+
+_TERMINAL = 1 << 60
+
+
+def _norm_edge(edge: int) -> int:
+    return 0 if edge == -1 else edge
+
+
+class BDDManager:
+    """Canonical ROBDD manager with complement edges.
+
+    Edges are signed integers: ``0`` is false, ``1`` is true, positive IDs
+    >= 2 are nonterminal nodes, and ``-u`` denotes the complement of edge
+    ``u``.  Every node is stored in complement-normalized form (low edge
+    nonnegative), so a function has a unique edge for a fixed variable order.
+    """
+
+    def __init__(self, variables: Sequence[int] | None = None) -> None:
+        self._variables: list[int] = []
+        self._var_level: dict[int, int] = {}
+        self._var_of_level: list[int] = []
+        self._nodes: list[tuple[int, int, int] | None] = [None, None]
+        self._unique: dict[tuple[int, int, int], int] = {}
+        self._apply_cache: dict[tuple[str, int, int], int] = {}
+        self._exists_cache: dict[tuple[int, int], int] = {}
+        self._support_cache: dict[int, frozenset[int]] = {}
+        for var in variables or ():
+            self.ensure_var(var)
+
+    @property
+    def variables(self) -> tuple[int, ...]:
+        return tuple(self._variables)
+
+    @property
+    def node_count(self) -> int:
+        return len(self._nodes) - 2
+
+    def ensure_var(self, var: int) -> None:
+        if var in self._var_level:
+            return
+        level = len(self._variables)
+        self._variables.append(var)
+        self._var_level[var] = level
+        self._var_of_level.append(var)
+
+    def level_of(self, var: int) -> int:
+        if var not in self._var_level:
+            self.ensure_var(var)
+        return self._var_level[var]
+
+    def _neg(self, edge: int) -> int:
+        edge = _norm_edge(edge)
+        if edge == 0:
+            return 1
+        if edge == 1:
+            return 0
+        return -edge
+
+    def _level(self, edge: int) -> int:
+        if edge == 0 or edge == 1:
+            return _TERMINAL
+        return self._nodes[abs(edge)][0]  # type: ignore[index]
+
+    def mk(self, level: int, low: int, high: int) -> int:
+        low, high = _norm_edge(low), _norm_edge(high)
+        if low == high:
+            return low
+        if low > high:
+            low = self._neg(low)
+            high = self._neg(high)
+            sign = -1
+        else:
+            sign = 1
+        key = (level, low, high)
+        uid = self._unique.get(key)
+        if uid is None:
+            uid = len(self._nodes)
+            self._nodes.append(key)
+            self._unique[key] = uid
+        return sign * uid
+
+    def var(self, var: int) -> int:
+        return self.mk(self.level_of(var), 0, 1)
+
+    def neg(self, root: int) -> int:
+        return self._neg(root)
+
+    def _cofactors(self, edge: int) -> tuple[int, int, int]:
+        edge = _norm_edge(edge)
+        if edge == 0 or edge == 1:
+            return _TERMINAL, edge, edge
+        level, low, high = self._nodes[abs(edge)]  # type: ignore[misc]
+        if edge < 0:
+            return level, self._neg(low), self._neg(high)
+        return level, low, high
+
+    def _apply(self, op: str, u: int, v: int) -> int:
+        u, v = _norm_edge(u), _norm_edge(v)
+        if u > v:
+            u, v = v, u
+        if op == "and":
+            if u == 0 or v == 0:
+                return 0
+            if u == 1:
+                return v
+            if v == 1:
+                return u
+            if u == v:
+                return u
+            if v == self._neg(u):
+                return 0
+        elif op == "or":
+            if u == 1 or v == 1:
+                return 1
+            if u == 0:
+                return v
+            if u == v:
+                return u
+            if v == self._neg(u):
+                return 1
+        elif op == "xor":
+            if u == 0:
+                return v
+            if v == 0:
+                return u
+            if u == 1:
+                return self._neg(v)
+            if v == 1:
+                return self._neg(u)
+            if u == v:
+                return 0
+            if v == self._neg(u):
+                return 1
+        else:
+            raise ValueError(f"unknown apply op {op}")
+
+        key = (op, u, v)
+        cached = self._apply_cache.get(key)
+        if cached is not None:
+            return cached
+
+        lu, u0, u1 = self._cofactors(u)
+        lv, v0, v1 = self._cofactors(v)
+        top = min(lu, lv)
+        if top == _TERMINAL:
+            raise RuntimeError("terminal apply was not simplified")
+        low = self._apply(op, u0 if lu == top else u, v0 if lv == top else v)
+        high = self._apply(op, u1 if lu == top else u, v1 if lv == top else v)
+        result = self.mk(top, low, high)
+        self._apply_cache[key] = result
+        return result
+
+    def and_(self, u: int, v: int) -> int:
+        return self._apply("and", u, v)
+
+    def or_(self, u: int, v: int) -> int:
+        return self._apply("or", u, v)
+
+    def xor_(self, u: int, v: int) -> int:
+        return self._apply("xor", u, v)
+
+    def ite(self, condition: int, then_edge: int, else_edge: int) -> int:
+        return self.or_(
+            self.and_(condition, then_edge),
+            self.and_(self.neg(condition), else_edge),
+        )
+
+    def exists_var(self, root: int, var: int) -> int:
+        target = self.level_of(var)
+        key = (root, target)
+        cached = self._exists_cache.get(key)
+        if cached is not None:
+            return cached
+
+        def rec(edge: int) -> int:
+            edge = _norm_edge(edge)
+            if edge == 0 or edge == 1:
+                return edge
+            level, low, high = self._cofactors(edge)
+            if level > target:
+                return edge
+            if level == target:
+                return self.or_(rec(low), rec(high))
+            return self.mk(level, rec(low), rec(high))
+
+        result = rec(root)
+        self._exists_cache[key] = result
+        return result
+
+    def support_levels(self, root: int) -> frozenset[int]:
+        edge = abs(root)
+        if edge <= 1:
+            return frozenset()
+        cached = self._support_cache.get(edge)
+        if cached is not None:
+            return cached
+        level, low, high = self._nodes[edge]  # type: ignore[misc]
+        out = {level} | self.support_levels(low) | self.support_levels(high)
+        result = frozenset(out)
+        self._support_cache[edge] = result
+        return result
+
+    def support_vars(self, root: int) -> frozenset[int]:
+        return frozenset(self._var_of_level[level] for level in self.support_levels(root))
+
+    def evaluate(self, root: int, model: dict[int, bool]) -> bool:
+        edge = _norm_edge(root)
+        if edge == 0:
+            return False
+        if edge == 1:
+            return True
+        if edge < 0:
+            return not self.evaluate(-edge, model)
+        level, low, high = self._nodes[edge]  # type: ignore[misc]
+        var = self._var_of_level[level]
+        return self.evaluate(high if model.get(var, False) else low, model)
+
+    def model(self, root: int) -> dict[int, bool] | None:
+        if root == 0:
+            return None
+        if root == 1:
+            return {}
+        result: dict[int, bool] = {}
+
+        def rec(edge: int) -> bool:
+            edge = _norm_edge(edge)
+            if edge == 0:
+                return False
+            if edge == 1:
+                return True
+            c = self._cofactors(edge)
+            level, low, high = c
+            var = self._var_of_level[level]
+            if low != 0:
+                result[var] = False
+                return rec(low)
+            result[var] = True
+            return rec(high)
+
+        if not rec(root):
+            return None
+        return result
+
+    def from_relation(self, relation: Relation) -> int:
+        relation = _normalize_relation(relation)
+        if relation.is_false:
+            return 0
+        if relation.is_true:
+            return 1
+        for var in relation.scope:
+            self.ensure_var(var)
+        scope = relation.scope
+        pos = min(range(len(scope)), key=lambda i: self.level_of(scope[i]))
+        var = scope[pos]
+        level = self.level_of(var)
+        rest = scope[:pos] + scope[pos + 1:]
+        old_positions = [j for j in range(len(scope)) if j != pos]
+        low_table = 0
+        high_table = 0
+        for index in range(1 << len(rest)):
+            base = 0
+            for j, old_pos in enumerate(old_positions):
+                if (index >> j) & 1:
+                    base |= 1 << old_pos
+            if (relation.table >> base) & 1:
+                low_table |= 1 << index
+            if (relation.table >> (base | (1 << pos))) & 1:
+                high_table |= 1 << index
+        low = self.from_relation(Relation(rest, low_table))
+        high = self.from_relation(Relation(rest, high_table))
+        return self.mk(level, low, high)
+
+
+@dataclass(frozen=True)
+class BDDSolveResult:
+    sat: bool
+    model: tuple[bool, ...] | None
+    width: int
+    order: tuple[int, ...]
+    nvars: int
+    n_factors: int
+    n_steps: int
+    node_count: int
+
+
+def solve_bdd(
+    factors: Iterable[Relation | tuple[Sequence[int], int]],
+    nvars: int | None = None,
+    order: Sequence[int] | None = None,
+    method: str = "minfill",
+) -> BDDSolveResult:
+    """Solve a factor system by exact BDD bucket elimination."""
+
+    relations = [_normalize_relation(_coerce_relation(f)) for f in factors]
+    relevant = sorted({v for rel in relations for v in rel.scope})
+    max_var = max(relevant) + 1 if relevant else 0
+    if nvars is None:
+        nvars = max_var
+    if nvars < max_var:
+        raise ValueError("nvars is smaller than the largest variable in the factors")
+    if order is None:
+        order = _component_order(relations, None, method)
+    else:
+        order = _validate_order(order, set(relevant))
+
+    manager = BDDManager(order)
+    roots = [manager.from_relation(rel) for rel in relations]
+    active: list[tuple[int, set[int]]] = [
+        (root, set(manager.support_vars(root))) for root in roots
+    ]
+    steps = 0
+    width = 0
+    for var in order:
+        idxs = [i for i, (root, scope) in enumerate(active) if var in scope]
+        if not idxs:
+            continue
+        combined = 1
+        for i in idxs:
+            combined = manager.and_(combined, active[i][0])
+        out = manager.exists_var(combined, var)
+        out_scope = set(manager.support_vars(out))
+        steps += 1
+        width = max(width, len(out_scope))
+        chosen = set(idxs)
+        active = [pair for i, pair in enumerate(active) if i not in chosen]
+        active.append((out, out_scope))
+
+    if any(scope for _, scope in active):
+        raise RuntimeError("BDD elimination left non-constant factors")
+    final = 1
+    for root, _ in active:
+        final = manager.and_(final, root)
+    if final not in (0, 1):
+        raise RuntimeError("BDD final relation is not a terminal")
+
+    sat = final == 1
+    if sat:
+        all_root = 1
+        for root in roots:
+            all_root = manager.and_(all_root, root)
+        bdd_model = manager.model(all_root)
+        if bdd_model is None:
+            raise RuntimeError("saturated BDD has no model")
+        model_list = [False] * nvars
+        for var, value in bdd_model.items():
+            if var >= nvars:
+                raise RuntimeError("BDD model mentions an out-of-range variable")
+            model_list[var] = value
+        model = tuple(model_list)
+        if not all(evaluate_relation(rel, model) for rel in relations):
+            raise RuntimeError("BDD model does not satisfy the input factors")
+    else:
+        model = None
+
+    return BDDSolveResult(
+        sat=sat,
+        model=model,
+        width=width,
+        order=tuple(order),
+        nvars=nvars,
+        n_factors=len(relations),
+        n_steps=steps,
+        node_count=manager.node_count,
+    )

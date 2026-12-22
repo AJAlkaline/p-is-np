@@ -27,6 +27,7 @@ test, and `git describe` tells you which one you are holding.
 | contents | `onepiece/PLAN.md` (187 lines), `onepiece/README.md` (24 lines) |
 | artifact | `onepiece.bundle`, sha256 `651d19d7a82cd4dc94cc416bbb9d0a003ca8533009e57ac7ab7aa024f49b8a61` |
 | artifact | `onepiece.patch`, sha256 `76adaecce033b330aab2e5fbd04214e6c2ef7445f85db48ee4bc6a0eedc6e1c6` |
+| archive | https://archive.org/download/onepiece_20261222 |
 | opening | contingency step 6 — `SWITCH.md` §4 and §11 |
 
 The sealed branch is cut from the payload commit, so it contains the payload
