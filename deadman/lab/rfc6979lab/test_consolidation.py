@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import itertools
+import json
 import random
 import unittest
 
@@ -15,6 +16,8 @@ try:
         evaluate_relation,
         factor_components,
         factor_relation,
+        proof_trace_from_dict,
+        proof_trace_to_dict,
         projection_cost,
         schedule_cost,
         solve,
@@ -31,6 +34,8 @@ except ImportError:
         evaluate_relation,
         factor_components,
         factor_relation,
+        proof_trace_from_dict,
+        proof_trace_to_dict,
         projection_cost,
         schedule_cost,
         solve,
@@ -236,6 +241,16 @@ class ConsolidationTests(unittest.TestCase):
         self.assertTrue(verify_trace(result.trace, c.factors))
         assert result.model is not None
         self.assertTrue(all(evaluate_relation(rel, result.model) for rel in c.factors))
+
+    def test_proof_trace_json_roundtrip(self) -> None:
+        c = Circuit()
+        a, b = c.input(), c.input()
+        c.assert_(c.xor_(a, b))
+        result = c.solve()
+        encoded = json.loads(json.dumps(proof_trace_to_dict(result.trace)))
+        decoded = proof_trace_from_dict(encoded)
+        self.assertEqual(decoded, result.trace)
+        self.assertTrue(verify_trace(decoded, c.factors))
 
     def test_min_degree_order_same_result(self) -> None:
         clauses = [[1, 2], [-1, 3], [-2, -3], [4, -3], [-4, 2]]

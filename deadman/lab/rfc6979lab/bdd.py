@@ -524,6 +524,84 @@ def verify_bdd_trace(
         return False
 
 
+def _tuplify(value):
+    if isinstance(value, list):
+        return tuple(_tuplify(item) for item in value)
+    if isinstance(value, dict):
+        return {key: _tuplify(item) for key, item in value.items()}
+    return value
+
+
+def bdd_trace_to_dict(trace: BDDProofTrace) -> dict:
+    """Serialize a BDD proof trace to a JSON-compatible dictionary."""
+
+    return {
+        "version": 1,
+        "kind": "bdd",
+        "order": list(trace.order),
+        "inputs": [{"scope": list(rel.scope), "table": rel.table} for rel in trace.inputs],
+        "input_roots": list(trace.input_roots),
+        "steps": [
+            {
+                "op": step.op,
+                "inputs": list(step.inputs),
+                "var": step.var,
+                "output": step.output,
+            }
+            for step in trace.steps
+        ],
+        "result_root": trace.result_root,
+        "nvars": trace.nvars,
+        "model": None if trace.model is None else list(trace.model),
+        "sat": trace.sat,
+        "clause_inputs": None
+        if trace.clause_inputs is None
+        else [list(clause) for clause in trace.clause_inputs],
+        "circuit_specs": None
+        if trace.circuit_specs is None
+        else _tuplify(trace.circuit_specs),
+    }
+
+
+def bdd_trace_from_dict(data: dict) -> BDDProofTrace:
+    """Deserialize a BDD proof trace from a JSON-compatible dictionary."""
+
+    if data.get("kind") != "bdd" or data.get("version") != 1:
+        raise ValueError("not a version-1 BDD proof trace")
+    inputs = tuple(
+        Relation(tuple(int(v) for v in item["scope"]), int(item["table"]))
+        for item in data["inputs"]
+    )
+    steps = tuple(
+        BDDStep(
+            str(item["op"]),
+            tuple(int(v) for v in item["inputs"]),
+            None if item.get("var") is None else int(item["var"]),
+            int(item["output"]),
+        )
+        for item in data["steps"]
+    )
+    clause_inputs = data.get("clause_inputs")
+    if clause_inputs is not None:
+        clause_inputs = tuple(tuple(int(v) for v in clause) for clause in clause_inputs)
+    circuit_specs = data.get("circuit_specs")
+    if circuit_specs is not None:
+        circuit_specs = tuple(_tuplify(spec) for spec in circuit_specs)
+    model = None if data.get("model") is None else tuple(bool(v) for v in data["model"])
+    return BDDProofTrace(
+        order=tuple(int(v) for v in data["order"]),
+        inputs=inputs,
+        input_roots=tuple(int(v) for v in data["input_roots"]),
+        steps=steps,
+        result_root=int(data["result_root"]),
+        nvars=int(data["nvars"]),
+        model=model,
+        sat=bool(data["sat"]),
+        clause_inputs=clause_inputs,
+        circuit_specs=circuit_specs,
+    )
+
+
 def _solve_bdd_roots(
     manager: BDDManager,
     roots: Sequence[int],

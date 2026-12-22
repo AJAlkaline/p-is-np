@@ -839,3 +839,59 @@ def solve_cnf(
 
 def verify_assignments(factors: Iterable[Relation], model: Sequence[bool]) -> bool:
     return all(evaluate_relation(rel, model) for rel in factors)
+
+
+def proof_trace_to_dict(trace: ProofTrace) -> dict:
+    """Serialize a table proof trace to a JSON-compatible dictionary."""
+
+    return {
+        "version": 1,
+        "kind": "table",
+        "relations": [{"scope": list(rel.scope), "table": rel.table} for rel in trace.relations],
+        "input_ids": list(trace.input_ids),
+        "steps": [
+            {
+                "op": step.op,
+                "inputs": list(step.inputs),
+                "var": step.var,
+                "output": step.output,
+            }
+            for step in trace.steps
+        ],
+        "result_id": trace.result_id,
+        "order": list(trace.order),
+        "nvars": trace.nvars,
+        "model": None if trace.model is None else list(trace.model),
+        "sat": trace.sat,
+    }
+
+
+def proof_trace_from_dict(data: dict) -> ProofTrace:
+    """Deserialize a table proof trace from a JSON-compatible dictionary."""
+
+    if data.get("kind") != "table" or data.get("version") != 1:
+        raise ValueError("not a version-1 table proof trace")
+    relations = tuple(
+        Relation(tuple(int(v) for v in item["scope"]), int(item["table"]))
+        for item in data["relations"]
+    )
+    steps = tuple(
+        Step(
+            str(item["op"]),
+            tuple(int(v) for v in item["inputs"]),
+            None if item.get("var") is None else int(item["var"]),
+            int(item["output"]),
+        )
+        for item in data["steps"]
+    )
+    model = None if data.get("model") is None else tuple(bool(v) for v in data["model"])
+    return ProofTrace(
+        relations=relations,
+        input_ids=tuple(int(v) for v in data["input_ids"]),
+        steps=steps,
+        result_id=int(data["result_id"]),
+        order=tuple(int(v) for v in data["order"]),
+        nvars=int(data["nvars"]),
+        model=model,
+        sat=bool(data["sat"]),
+    )

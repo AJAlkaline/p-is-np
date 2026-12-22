@@ -3,11 +3,20 @@ from __future__ import annotations
 
 from dataclasses import replace
 import itertools
+import json
 import random
 import unittest
 
 try:
-    from .bdd import BDDManager, solve_bdd, solve_bdd_circuit, solve_bdd_cnf, verify_bdd_trace
+    from .bdd import (
+        BDDManager,
+        bdd_trace_from_dict,
+        bdd_trace_to_dict,
+        solve_bdd,
+        solve_bdd_circuit,
+        solve_bdd_cnf,
+        verify_bdd_trace,
+    )
     from .consolidation import (
         Circuit,
         Relation,
@@ -17,7 +26,15 @@ try:
         solve_cnf,
     )
 except ImportError:
-    from bdd import BDDManager, solve_bdd, solve_bdd_circuit, solve_bdd_cnf, verify_bdd_trace
+    from bdd import (
+        BDDManager,
+        bdd_trace_from_dict,
+        bdd_trace_to_dict,
+        solve_bdd,
+        solve_bdd_circuit,
+        solve_bdd_cnf,
+        verify_bdd_trace,
+    )
     from consolidation import (
         Circuit,
         Relation,
@@ -201,6 +218,16 @@ class BDDTests(unittest.TestCase):
         self.assertLessEqual(result.width, 4)
         assert result.model is not None
         self.assertTrue(all(evaluate_relation(rel, result.model) for rel in c.factors))
+
+    def test_bdd_trace_json_roundtrip(self) -> None:
+        c = Circuit()
+        a, b = c.input(), c.input()
+        c.assert_(c.xor_(a, b))
+        result = c.solve_bdd()
+        encoded = json.loads(json.dumps(bdd_trace_to_dict(result.trace)))
+        decoded = bdd_trace_from_dict(encoded)
+        self.assertEqual(decoded, result.trace)
+        self.assertTrue(verify_bdd_trace(decoded, c.factors))
 
     def test_bdd_trace_verification_and_tamper(self) -> None:
         factors = cnf_factors(3, [[1, 2], [-1, 2], [-2, 3]])
