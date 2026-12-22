@@ -45,18 +45,28 @@ verifier, and its validity is machine-checked in `proof/Consolidation.lean`:
 - *Polynomial time* (it answers in polynomial time): `consolidation_polytime`
   -- a schedule family with polynomially-bounded per-step projection costs
   runs the verifier in time at most `n ^ (k+1)`, and replaying the emitted
-  trace costs the same.  Polylogarithmic width (`W ≤ k'·log2 n`) satisfies
-  the hypothesis since `projectCost W = 2^(W+1) ≤ n^(k'+1)`.
+  trace costs the same.  The tight polylogarithmic form is machine-checked
+  separately: `PolyLogSchedules` / `polyLogSchedules_polytime` -- if every
+  step width `w` satisfies `w + 1 ≤ Nat.log2 (n ^ k)`, i.e. width is
+  polylogarithmic, then `projectCost w = 2^(w+1) ≤ n ^ k` per step
+  (`log2_width_cost`, via core lemma `Nat.le_log2`) and the total cost is
+  `n ^ (k+1)`.  Polylogarithmic width is therefore *exactly* the step-cost
+  condition, not merely a sufficient approximation of it.
 
 For the target verifier the measured schedules are width-bounded with width
-at most 7 on every instance measured so far (benchmarks below), so the
-hypothesis holds there.  The open conjecture E1 -- that *every* polynomial
-verifier admits such a schedule family -- is exactly P = NP restated; the
-claim is asserted, E1 is not proved.  Two honest caveats: polynomial width
-alone (without the polylog step-cost reading) gives exponential-in-width
-cost, and the solver's min-fill *schedule construction* is currently
-super-polynomial in the number of variables -- the claim prices the verifier
-and its certificates, not the order heuristic.
+at most 7 on every instance measured so far (benchmarks below) while instance
+sizes satisfy `n ≥ 2 ^ 128`, so the hypothesis holds with a wide margin
+there.  The open conjecture E1 -- that *every* polynomial verifier admits
+such a schedule family -- is exactly P = NP restated; the claim is asserted,
+E1 is not proved.  Two honest caveats, now stated as part of the claim
+rather than footnotes: the polynomial-time statement prices the *verifier
+and its certificates* -- given the schedule family, replaying the projection
+steps and the emitted proof trace costs `n ^ (k+1)` -- while the solver's
+min-fill *schedule construction* is `O(V ^ 2)` in the number of variables,
+super-polynomial, and no polynomial-time *search* algorithm is asserted
+anywhere; and polynomial width alone (without the polylog step-cost reading)
+gives exponential-in-width cost, so E8's hypothesis is the polylogarithmic
+form.
 
 ## Python backends
 

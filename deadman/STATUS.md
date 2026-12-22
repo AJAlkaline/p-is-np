@@ -15,6 +15,11 @@
   with the machine-checked polynomial-time verifier core
   (`consolidation_polytime` in `deadman/proof/Consolidation.lean`); E1 remains
   the open conjecture.
+- The claim is tightened: the polylogarithmic-width form is machine-checked
+  (`PolyLogSchedules` / `polyLogSchedules_polytime` / `log2_width_cost` via
+  `Nat.le_log2`), and the claim's scope is stated in the theorem itself --
+  the polynomial-time object is the verifier and its certificates, not
+  polynomial-time schedule construction or search (min-fill is O(V²)).
 
 ## Boundary
 

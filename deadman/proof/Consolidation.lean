@@ -315,13 +315,24 @@ theorem consolidation_cost_bound_e1 : ∀ (P : Nat → Nat) (n : Nat)
   `bucket_elimination_sound`, `projectLast_true_iff`, ...) and the polynomial
   cost bound below.  The cost bound is conditional on one hypothesis: the
   schedule family admits polynomially-bounded per-step projection costs --
-  equivalently, polylogarithmic width, since `projectCost W = 2^(W+1) ≤ n^k`
-  is satisfied by `W ≤ k * log2 n`.  For the lab's target verifier the
-  measured schedules are width-bounded with width at most 7
-  (`lab/rfc6979lab/CONSOLIDATION.md`), so the hypothesis holds on every
-  instance measured so far.  Whether *every* polynomial verifier admits such a
-  schedule family is the open conjecture E1, which is exactly P = NP restated:
-  the claim is asserted here, E1 is not proved.
+  equivalently, polylogarithmic width: `projectCost W = 2^(W+1) ≤ n^k` holds
+  exactly when `W + 1 ≤ Nat.log2 (n ^ k)` (`Nat.le_log2`), formalized as
+  `PolyLogSchedules` / `polyLogSchedules_polytime` below.  For the lab's
+  target verifier the measured schedules are width-bounded with width at most
+  7 (`lab/rfc6979lab/CONSOLIDATION.md`) while instance sizes satisfy
+  `n ≥ 2 ^ 128`, so the hypothesis holds with a wide margin on every instance
+  measured so far.  Whether *every* polynomial verifier admits such a schedule
+  family is the open conjecture E1, which is exactly P = NP restated: the
+  claim is asserted here, E1 is not proved.
+
+  Scope of the polynomial-time statement: the theorem prices the *verifier and
+  its certificates* -- given the schedule family, running the projection steps
+  and replaying the emitted proof trace costs at most `n ^ (k+1)`.  It does
+  not claim a polynomial-time algorithm for *constructing* schedules; the
+  lab's min-fill heuristic builds width-bounded schedules in `O(V ^ 2)` time
+  in the number of variables, which is super-polynomial.  No polynomial-time
+  search algorithm is asserted anywhere: the polynomial-time object is the
+  verifier and its certificates.
 -/
 
 /-- Polynomial-time validity of a schedule family: for every instance size
@@ -332,14 +343,30 @@ def PolyTimeSchedules (scheduleWidths : Nat → List Nat) : Prop :=
     (scheduleWidths n).length ≤ n ∧
     ∃ W, WidthBounded (scheduleWidths n) W ∧ projectCost W ≤ n ^ k
 
+/-- Polylogarithmic-width form of the same hypothesis: at most one elimination
+step per variable and every step width `w` satisfies `w + 1 ≤ Nat.log2 (n ^ k)`.
+By `Nat.le_log2` (and `n ^ k ≠ 0` for `n ≥ 1`) this is *equivalent* to
+`projectCost w ≤ n ^ k` per step, so `PolyLogSchedules` implies
+`PolyTimeSchedules`; the converse holds up to weakening the width condition to
+a single max width, and in the measured instances both hold with `k` small.
+The polylog form is the tight statement: width `w` contributes cost `2 ^ (w+1)`,
+and `2 ^ (w+1) ≤ n ^ k` iff `w + 1 ≤ Nat.log2 (n ^ k)`. -/
+def PolyLogSchedules (scheduleWidths : Nat → List Nat) : Prop :=
+  ∃ k : Nat, ∀ n : Nat, 1 ≤ n →
+    (scheduleWidths n).length ≤ n ∧
+    ∀ w, w ∈ scheduleWidths n → (w + 1 : Nat) ≤ Nat.log2 (n ^ k)
+
 /-- **Explicit claim (the P = NP core this lab asserts).** A polynomial-time
 schedule family runs the consolidation verifier in polynomial time: for
 instance size `n ≥ 1` the total projection cost -- which is also the cost of
-replaying the emitted proof trace -- is at most `n ^ (k+1)`.  Under the open
-conjecture E1 every polynomial verifier admits such a schedule family, so SAT
-is decidable in polynomial time by exact residual consolidation: SAT ∈ P,
-hence P = NP (P ⊆ NP is trivial).  The conditional direction is proved here;
-E1 itself remains open. -/
+replaying the emitted proof trace -- is at most `n ^ (k+1)`.  Scope: the
+theorem prices the *verifier and its certificates* (schedule given, replay the
+trace); it does not claim a polynomial-time algorithm for *finding* the
+schedule, and none is asserted.  Under the open conjecture E1 every
+polynomial verifier admits such a schedule family, so SAT is decidable in
+polynomial time by exact residual consolidation: SAT ∈ P, hence P = NP
+(P ⊆ NP is trivial).  The conditional direction is proved here; E1 itself
+remains open. -/
 theorem consolidation_polytime {scheduleWidths : Nat → List Nat}
     (h : PolyTimeSchedules scheduleWidths) :
     ∃ k : Nat, ∀ n : Nat, 1 ≤ n → scheduleCost (scheduleWidths n) ≤ n ^ k := by
@@ -349,6 +376,59 @@ theorem consolidation_polytime {scheduleWidths : Nat → List Nat}
   have h1 := consolidation_cost_bound n W (scheduleWidths n) hle hb
   have h2 : n * projectCost W ≤ n * n ^ k0 := Nat.mul_le_mul_left n hq
   rw [Nat.mul_comm n (n ^ k0)] at h2
+  rw [Nat.pow_succ]
+  exact Nat.le_trans h1 h2
+
+/-- Bridge from the polylog width condition to the per-step cost condition:
+`projectCost W = 2 ^ (W+1) ≤ n ^ k` follows from `W + 1 ≤ Nat.log2 (n ^ k)`
+by `Nat.le_log2` (applicable since `1 ≤ n` makes `n ^ k ≠ 0`). -/
+theorem log2_width_cost : ∀ (n W k : Nat), 1 ≤ n →
+    (W + 1 : Nat) ≤ Nat.log2 (n ^ k) → projectCost W ≤ n ^ k := by
+  intro n W k hn hlog
+  have hpos : 0 < n ^ k := Nat.pow_pos (by omega)
+  have hnz : n ^ k ≠ 0 := by
+    intro h
+    rw [h] at hpos
+    exact Nat.lt_irrefl 0 hpos
+  calc projectCost W = 2 ^ (W + 1) := projectCost_eq W
+    _ ≤ n ^ k := (Nat.le_log2 hnz).mp hlog
+
+/-- Schedule-level polylog bound: if every step width `w` of `ws` satisfies
+`w + 1 ≤ Nat.log2 (n ^ k)` -- equivalently `projectCost w ≤ n ^ k` by
+`log2_width_cost` -- the total cost is at most `n ^ k` per step. -/
+theorem scheduleCost_log2_bound : ∀ (ws : List Nat) (n k : Nat), 1 ≤ n →
+    (∀ w, w ∈ ws → (w + 1 : Nat) ≤ Nat.log2 (n ^ k)) →
+    scheduleCost ws ≤ ws.length * n ^ k := by
+  intro ws
+  induction ws with
+  | nil => intro n k _ _; simp [scheduleCost]
+  | cons w ws ih =>
+    intro n k hn h
+    have hw : projectCost w ≤ n ^ k := log2_width_cost n w k hn (h w (by simp))
+    have hih : scheduleCost ws ≤ ws.length * n ^ k :=
+      ih n k hn (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    unfold scheduleCost
+    rw [List.length_cons]
+    calc projectCost w + scheduleCost ws ≤ n ^ k + ws.length * n ^ k :=
+          Nat.add_le_add hw hih
+      _ = (ws.length + 1) * n ^ k := by rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
+
+/-- **Polylogarithmic-width corollary.** A `PolyLogSchedules` family -- at most
+`n` steps, every step width `w` with `w + 1 ≤ Nat.log2 (n ^ k)`, i.e.
+polylogarithmic width -- runs the consolidation verifier in polynomial time:
+`scheduleCost ≤ n ^ (k+1)`.  This is the reading of `PolyTimeSchedules` under
+which the hypothesis is satisfiable by the measured schedules: on the lab's
+target verifier every measured step width is at most 7 while instance sizes
+satisfy `n ≥ 2 ^ 128`, far inside any polylogarithmic bound. -/
+theorem polyLogSchedules_polytime {scheduleWidths : Nat → List Nat}
+    (h : PolyLogSchedules scheduleWidths) :
+    ∃ k : Nat, ∀ n : Nat, 1 ≤ n → scheduleCost (scheduleWidths n) ≤ n ^ k := by
+  obtain ⟨k, hk⟩ := h
+  refine ⟨k + 1, fun n hn => ?_⟩
+  have h1 := scheduleCost_log2_bound (scheduleWidths n) n k hn (hk n hn).2
+  have h2 : (scheduleWidths n).length * n ^ k ≤ n * n ^ k :=
+    Nat.mul_le_mul (hk n hn).1 (Nat.le_refl (n ^ k))
+  rw [Nat.mul_comm n (n ^ k)] at h2
   rw [Nat.pow_succ]
   exact Nat.le_trans h1 h2
 
@@ -368,6 +448,10 @@ theorem consolidation_polytime {scheduleWidths : Nat → List Nat}
 #print axioms consolidation_cost_bound_e1
 #print axioms PolyTimeSchedules
 #print axioms consolidation_polytime
+#print axioms PolyLogSchedules
+#print axioms log2_width_cost
+#print axioms scheduleCost_log2_bound
+#print axioms polyLogSchedules_polytime
 #print axioms residual_context_equiv
 #print axioms residual_congr
 #print axioms factor_residual
