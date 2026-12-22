@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from .bdd import solve_bdd, verify_bdd_trace
+from .bdd import solve_bdd_circuit, verify_bdd_trace
 from .consolidation import Circuit, evaluate_relation, solve, verify_trace
 
 
@@ -59,7 +59,7 @@ def benchmark_circuit(name: str, c: Circuit) -> tuple[bool, int, int, int, float
         assert all(evaluate_relation(rel, table.model) for rel in c.factors)
 
     t0 = time.perf_counter()
-    bdd = solve_bdd(c.factors, nvars=c.nvars)
+    bdd = solve_bdd_circuit(c)
     t_bdd = time.perf_counter() - t0
     assert verify_bdd_trace(bdd.trace, c.factors)
     assert bdd.sat == table.sat

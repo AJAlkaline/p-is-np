@@ -339,6 +339,38 @@ class BDDManager:
             roots.append(self.from_clause(clause))
         return tuple(roots)
 
+    def from_circuit(self, circuit) -> tuple[int, ...]:
+        """Build gate-definition and assertion roots directly from a Circuit."""
+
+        return self.from_specs(circuit.specs)
+
+    def from_specs(self, specs: Iterable[tuple]) -> tuple[int, ...]:
+        """Build gate-definition and assertion roots directly from specs."""
+
+        roots: list[int] = []
+        for spec in specs:
+            kind = spec[0]
+            if kind == "assert":
+                roots.append(self.from_literal(spec[1]))
+                continue
+            if kind != "gate":
+                raise ValueError(f"unknown circuit spec {kind!r}")
+            _, op, out, args = spec
+            args_roots = [self.from_literal(literal) for literal in args]
+            if op == "and":
+                value = self.and_(args_roots[0], args_roots[1])
+            elif op == "or":
+                value = self.or_(args_roots[0], args_roots[1])
+            elif op == "xor":
+                value = self.xor_(args_roots[0], args_roots[1])
+            elif op == "ite":
+                value = self.ite(args_roots[0], args_roots[1], args_roots[2])
+            else:
+                raise ValueError(f"unknown gate op {op!r}")
+            out_root = self.from_literal(out)
+            roots.append(self.ite(out_root, value, self.neg(value)))
+        return tuple(roots)
+
 
 @dataclass(frozen=True)
 class BDDStep:
@@ -366,6 +398,7 @@ class BDDProofTrace:
     model: tuple[bool, ...] | None
     sat: bool
     clause_inputs: tuple[tuple[int, ...], ...] | None = None
+    circuit_specs: tuple[tuple, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -429,6 +462,14 @@ def verify_bdd_trace(
             if clause_relations != inputs:
                 return False
             roots = tuple(manager.from_cnf(trace.nvars, clauses))
+        elif trace.circuit_specs is not None:
+            specs = trace.circuit_specs
+            if not isinstance(specs, tuple):
+                return False
+            roots = tuple(manager.from_specs(specs))
+            expected_roots = tuple(manager.from_relation(rel) for rel in inputs)
+            if roots != expected_roots:
+                return False
         else:
             roots = tuple(manager.from_relation(rel) for rel in inputs)
         if roots != trace.input_roots:
@@ -487,6 +528,7 @@ def _solve_bdd_roots(
     nvars: int,
     *,
     clause_inputs: tuple[tuple[int, ...], ...] | None = None,
+    circuit_specs: tuple[tuple, ...] | None = None,
     verify: bool = True,
 ) -> BDDSolveResult:
     roots = [int(root) for root in roots]
@@ -544,6 +586,7 @@ def _solve_bdd_roots(
         model=model,
         sat=sat,
         clause_inputs=clause_inputs,
+        circuit_specs=circuit_specs,
     )
     if verify and not verify_bdd_trace(trace, relations):
         raise RuntimeError("internal error: BDD trace failed verification")
@@ -616,5 +659,32 @@ def solve_bdd_cnf(
         order,
         nvars,
         clause_inputs=clause_list,
+        verify=verify,
+    )
+
+
+def solve_bdd_circuit(
+    circuit,
+    order: Sequence[int] | None = None,
+    method: str = "minfill",
+    verify: bool = True,
+) -> BDDSolveResult:
+    """Solve a Circuit using direct gate-definition BDD construction."""
+
+    relations = [_normalize_relation(rel) for rel in circuit.factors]
+    relevant = sorted({v for rel in relations for v in rel.scope})
+    if order is None:
+        order = _component_order(relations, None, method)
+    else:
+        order = _validate_order(order, set(relevant))
+    manager = BDDManager(order)
+    roots = list(manager.from_circuit(circuit))
+    return _solve_bdd_roots(
+        manager,
+        roots,
+        relations,
+        order,
+        circuit.nvars,
+        circuit_specs=circuit.specs,
         verify=verify,
     )

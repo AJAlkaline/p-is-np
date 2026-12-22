@@ -7,7 +7,7 @@ import random
 import unittest
 
 try:
-    from .bdd import BDDManager, solve_bdd, solve_bdd_cnf, verify_bdd_trace
+    from .bdd import BDDManager, solve_bdd, solve_bdd_circuit, solve_bdd_cnf, verify_bdd_trace
     from .consolidation import (
         Circuit,
         Relation,
@@ -17,7 +17,7 @@ try:
         solve_cnf,
     )
 except ImportError:
-    from bdd import BDDManager, solve_bdd, solve_bdd_cnf, verify_bdd_trace
+    from bdd import BDDManager, solve_bdd, solve_bdd_circuit, solve_bdd_cnf, verify_bdd_trace
     from consolidation import (
         Circuit,
         Relation,
@@ -94,6 +94,39 @@ class BDDTests(unittest.TestCase):
             second = (not bits[0]) or (not bits[1])
             self.assertEqual(m.evaluate(clause_roots[0], model), first)
             self.assertEqual(m.evaluate(clause_roots[1], model), second)
+
+    def test_from_circuit_direct(self) -> None:
+        c = Circuit()
+        a, b, d = c.input(), c.input(), c.input()
+        g1 = c.and_(a, -b)
+        g2 = c.xor_(g1, d)
+        g3 = c.ite(b, g2, a)
+        c.assert_(c.or_(g3, c.const(True)))
+
+        m = BDDManager(range(c.nvars))
+        roots = m.from_circuit(c)
+        self.assertEqual(len(roots), len(c.factors))
+        for bits in itertools.product((False, True), repeat=c.nvars):
+            model = {i: bits[i] for i in range(c.nvars)}
+            values = [m.evaluate(root, model) for root in roots]
+            expected = [evaluate_relation(rel, bits) for rel in c.factors]
+            self.assertEqual(values, expected)
+
+    def test_solve_bdd_circuit_direct(self) -> None:
+        c = Circuit()
+        a, b, d = c.input(), c.input(), c.input()
+        g1 = c.and_(a, -b)
+        g2 = c.xor_(g1, d)
+        g3 = c.ite(b, g2, a)
+        c.assert_(c.or_(g3, c.const(True)))
+        direct = solve_bdd_circuit(c)
+        table = solve_bdd(c.factors, nvars=c.nvars)
+        self.assertEqual(direct.sat, table.sat)
+        self.assertTrue(verify_bdd_trace(direct.trace, c.factors))
+        self.assertIsNotNone(direct.trace.circuit_specs)
+        if direct.sat:
+            assert direct.model is not None
+            self.assertTrue(all(evaluate_relation(rel, direct.model) for rel in c.factors))
 
     def test_solve_bdd_cnf_direct(self) -> None:
         clauses = [[1, 2], [-1, 2], [-2, 3]]

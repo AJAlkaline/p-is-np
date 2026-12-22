@@ -689,6 +689,7 @@ class Circuit:
     def __init__(self) -> None:
         self._nvars = 0
         self._factors: list[Relation] = []
+        self._specs: list[tuple] = []
 
     @property
     def nvars(self) -> int:
@@ -697,6 +698,10 @@ class Circuit:
     @property
     def factors(self) -> tuple[Relation, ...]:
         return tuple(self._factors)
+
+    @property
+    def specs(self) -> tuple[tuple, ...]:
+        return tuple(self._specs)
 
     def new_var(self) -> int:
         self._nvars += 1
@@ -717,8 +722,15 @@ class Circuit:
             raise ValueError("literal is not a circuit variable")
         positive = lit > 0
         self._factors.append(Relation((var,), 2 if positive else 1))
+        self._specs.append(("assert", lit))
 
-    def _add_gate(self, out: int, args: Sequence[int], fn: Callable[..., bool]) -> int:
+    def _add_gate(
+        self,
+        out: int,
+        args: Sequence[int],
+        fn: Callable[..., bool],
+        op: str,
+    ) -> int:
         out_var = out - 1
         if out <= 0:
             raise ValueError("gate output must be a positive literal")
@@ -733,25 +745,27 @@ class Circuit:
             if value(out_var) == expected:
                 table |= 1 << index
         self._factors.append(_canonical(vars_in, table))
+        self._specs.append(("gate", op, out, tuple(args)))
         return out
 
     def not_(self, lit: int) -> int:
         return -lit
 
     def and_(self, a: int, b: int) -> int:
-        return self._add_gate(self.new_var(), (a, b), lambda x, y: x and y)
+        return self._add_gate(self.new_var(), (a, b), lambda x, y: x and y, "and")
 
     def or_(self, a: int, b: int) -> int:
-        return self._add_gate(self.new_var(), (a, b), lambda x, y: x or y)
+        return self._add_gate(self.new_var(), (a, b), lambda x, y: x or y, "or")
 
     def xor_(self, a: int, b: int) -> int:
-        return self._add_gate(self.new_var(), (a, b), lambda x, y: x != y)
+        return self._add_gate(self.new_var(), (a, b), lambda x, y: x != y, "xor")
 
     def ite(self, condition: int, then_lit: int, else_lit: int) -> int:
         return self._add_gate(
             self.new_var(),
             (condition, then_lit, else_lit),
             lambda c, t, e: t if c else e,
+            "ite",
         )
 
     def solve(self, **kwargs) -> SolveResult:
