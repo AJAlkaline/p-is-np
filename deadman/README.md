@@ -107,7 +107,7 @@ deadman/
                             hnp, bench, real_corpus + FLAGS/NOTES/REAL_CORPUS
     bench_nonce_compare.py  Unified_SAT vs CaDiCaL on the same CNF
 
-  solver/                   the SAT side
+  skeleton_key/             the SAT side ("the Skeleton Key")
     jacsat.py  unified_sat.py  anf_lift.py  gate_lift.py
     unified_sat_test.py     validate / fuzz / bench / b8
     UNIFIED_NOTES.md        what was fixed, what was measured, what remains

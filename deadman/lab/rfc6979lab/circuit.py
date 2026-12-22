@@ -98,11 +98,13 @@ def solve_cadical(c, *, time_limit=None):
 
 
 def _solver_dir():
-    """Locate the bundled solver/ directory (jacsat, unified_sat, ...).
+    """Locate the bundled Skeleton Key directory ("deadman/skeleton_key",
+    formerly deadman/solver: jacsat, unified_sat, anf_lift, gate_lift).
 
     The lab is usable both as deadman/lab/rfc6979lab and from a copied-out
     tree; walk up to the first directory that actually contains the solver
-    instead of hard-coding a path relative to one checkout layout.
+    instead of hard-coding a path relative to one checkout layout.  The old
+    `solver` name is still accepted for copied-out trees.
     """
     import os
     here = os.path.dirname(os.path.abspath(__file__))
@@ -111,20 +113,22 @@ def _solver_dir():
         return env
     p = here
     for _ in range(8):
-        for rel in ("solver", os.path.join("deadman", "solver")):
-            cand = os.path.join(p, rel)
-            if (os.path.isfile(os.path.join(cand, "jacsat.py")) and
-                    os.path.isfile(os.path.join(cand, "unified_sat.py"))):
-                return cand
+        for name in ("skeleton_key", "solver"):
+            for rel in (name, os.path.join("deadman", name)):
+                cand = os.path.join(p, rel)
+                if (os.path.isfile(os.path.join(cand, "jacsat.py")) and
+                        os.path.isfile(os.path.join(cand, "unified_sat.py"))):
+                    return cand
         parent = os.path.dirname(p)
         if parent == p:
             break
         p = parent
-    raise ImportError("cannot locate deadman/solver next to %s" % here)
+    raise ImportError("cannot locate deadman/skeleton_key (the Skeleton Key) "
+                      "next to %s" % here)
 
 
 def solve_jacsat(c, *, budget=1 << 30):
-    """Use the live solver from deadman/solver/."""
+    """Use the live Skeleton Key solver from deadman/skeleton_key/."""
     import sys
     root = _solver_dir()
     if root not in sys.path:
@@ -150,7 +154,7 @@ def solve_jacsat(c, *, budget=1 << 30):
 
 def solve_unified(c, *, max_window_bits=None, max_chunks=None, use_lift=True,
                   max_lift_cols=None, max_lift_rows=None):
-    """Unified GF(2)+truth-table solver from workspace_backup/unified_sat.py.
+    """Unified GF(2)+truth-table solver from deadman/skeleton_key/unified_sat.py.
 
     Caps are RESOURCE caps, not "2^bits" magic:
       * max_lift_cols  = number of monomials (= dense GF(2) columns) kept;
@@ -165,7 +169,7 @@ def solve_unified(c, *, max_window_bits=None, max_chunks=None, use_lift=True,
     root = _solver_dir()
     if root not in sys.path:
         sys.path.insert(0, root)
-    import jacsat  # deadman/solver/jacsat.py
+    import jacsat  # deadman/skeleton_key/jacsat.py
     from unified_sat import solve_unified as _solve, SearchBudgetExceeded
 
     if max_lift_cols is None:
