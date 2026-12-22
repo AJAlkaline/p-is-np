@@ -42,9 +42,9 @@ python -m unittest rfc6979lab.test_consolidation rfc6979lab.test_bdd -v
 From `python -m rfc6979lab.bench_consolidation`:
 
 ```text
-adder4   nvars=29 factors=25 sat=True table_width=3 table_time=0.0037s bdd_width=3 bdd_nodes=2486    bdd_time=0.0147s
-adder8   nvars=57 factors=49 sat=True table_width=3 table_time=0.0106s bdd_width=3 bdd_nodes=49981   bdd_time=0.4693s
-parity8  nvars=15 factors=8  sat=True table_width=3 table_time=0.0008s bdd_width=0 bdd_nodes=233     bdd_time=0.0043s
-parity16 nvars=31 factors=16 sat=True table_width=3 table_time=0.0033s bdd_width=0 bdd_nodes=865     bdd_time=0.0179s
-arx8     nvars=65 factors=57 sat=True table_width=6 table_time=0.0268s bdd_width=6 bdd_nodes=1500731 bdd_time=20.0064s
+adder4   nvars=29 factors=25 sat=True table_width=3 table_cost=206 table_time=0.0080s bdd_width=3 bdd_nodes=2486    bdd_cost=206 bdd_time=0.0213s
+adder8   nvars=57 factors=49 sat=True table_width=3 table_cost=420 table_time=0.0117s bdd_width=3 bdd_nodes=49981   bdd_cost=420 bdd_time=0.3685s
+parity8  nvars=15 factors=8  sat=True table_width=3 table_cost=16  table_time=0.0015s bdd_width=0 bdd_nodes=233     bdd_cost=16  bdd_time=0.0043s
+parity16 nvars=31 factors=16 sat=True table_width=3 table_cost=32  table_time=0.0014s bdd_width=0 bdd_nodes=865     bdd_cost=32  bdd_time=0.0060s
+arx8     nvars=65 factors=57 sat=True table_width=6 table_cost=1600 table_time=0.0190s bdd_width=6 bdd_nodes=1500731 bdd_cost=1600 bdd_time=23.1103s
 ```

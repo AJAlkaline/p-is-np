@@ -136,6 +136,28 @@ TRUE = Relation((), 1)
 FALSE = Relation((), 0)
 
 
+def table_cost(width: int) -> int:
+    """Number of bits in a complete truth table on ``width`` variables."""
+
+    if width < 0:
+        raise ValueError("width must be non-negative")
+    return 1 << width
+
+
+def projection_cost(width: int) -> int:
+    """Input-extension cost of one projection step at ``width`` boundary bits."""
+
+    if width < 0:
+        raise ValueError("width must be non-negative")
+    return 2 << width
+
+
+def schedule_cost(widths: Iterable[int]) -> int:
+    """Total projection cost for a sequence of intermediate widths."""
+
+    return sum(projection_cost(width) for width in widths)
+
+
 def _coerce_relation(factor: Relation | tuple[Sequence[int], int]) -> Relation:
     if isinstance(factor, Relation):
         return factor
@@ -420,6 +442,8 @@ class SolveResult:
     nvars: int
     n_factors: int
     n_steps: int
+    step_widths: tuple[int, ...]
+    schedule_cost: int
 
 
 def _eliminate(
@@ -537,6 +561,9 @@ def solve(
         sat=sat,
     )
     width = max((rel.arity for rel in trace.relations), default=0)
+    step_widths = tuple(
+        trace.relations[step.output].arity for step in trace.steps if step.op == "elim"
+    )
     if verify and not verify_trace(trace, relations):
         raise RuntimeError("internal error: emitted proof trace failed verification")
     return SolveResult(
@@ -548,6 +575,8 @@ def solve(
         nvars=nvars,
         n_factors=len(relations),
         n_steps=len(steps),
+        step_widths=step_widths,
+        schedule_cost=schedule_cost(step_widths),
     )
 
 

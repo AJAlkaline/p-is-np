@@ -25,6 +25,7 @@ try:
         _validate_order,
         cnf_factors,
         evaluate_relation,
+        schedule_cost,
     )
 except ImportError:
     from consolidation import (
@@ -35,6 +36,7 @@ except ImportError:
         _validate_order,
         cnf_factors,
         evaluate_relation,
+        schedule_cost,
     )
 
 _TERMINAL = 1 << 60
@@ -412,6 +414,8 @@ class BDDSolveResult:
     n_steps: int
     node_count: int
     trace: BDDProofTrace
+    step_widths: tuple[int, ...]
+    schedule_cost: int
 
 
 def _and_roots(manager: BDDManager, roots: Sequence[int]) -> int:
@@ -536,6 +540,7 @@ def _solve_bdd_roots(
         (root, set(manager.support_vars(root))) for root in roots
     ]
     trace_steps: list[BDDStep] = []
+    step_widths: list[int] = []
     width = 0
     for var in order:
         idxs = [i for i, (root, scope) in enumerate(active) if var in scope]
@@ -546,6 +551,7 @@ def _solve_bdd_roots(
         out = manager.exists_var(combined, var)
         out_scope = set(manager.support_vars(out))
         width = max(width, len(out_scope))
+        step_widths.append(len(out_scope))
         trace_steps.append(BDDStep("elim", input_roots, var, out))
         chosen = set(idxs)
         active = [pair for i, pair in enumerate(active) if i not in chosen]
@@ -601,6 +607,8 @@ def _solve_bdd_roots(
         n_steps=len(trace_steps),
         node_count=manager.node_count,
         trace=trace,
+        step_widths=tuple(step_widths),
+        schedule_cost=schedule_cost(step_widths),
     )
 
 

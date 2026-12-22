@@ -15,8 +15,11 @@ try:
         evaluate_relation,
         factor_components,
         factor_relation,
+        projection_cost,
+        schedule_cost,
         solve,
         solve_cnf,
+        table_cost,
         verify_trace,
     )
 except ImportError:
@@ -28,8 +31,11 @@ except ImportError:
         evaluate_relation,
         factor_components,
         factor_relation,
+        projection_cost,
+        schedule_cost,
         solve,
         solve_cnf,
+        table_cost,
         verify_trace,
     )
 
@@ -203,6 +209,13 @@ class ConsolidationTests(unittest.TestCase):
         self.assertTrue(result.sat)
         self.assertTrue(verify_trace(result.trace, [redundant]))
         self.assertEqual(result.trace.relations[result.trace.input_ids[0]].scope, (0,))
+
+    def test_cost_model(self) -> None:
+        self.assertEqual(table_cost(3), 8)
+        self.assertEqual(projection_cost(3), 16)
+        self.assertEqual(schedule_cost([3, 3]), 32)
+        result = solve_cnf(3, [[1, 2], [-1, 3]])
+        self.assertEqual(result.schedule_cost, schedule_cost(result.step_widths))
 
     def test_ripple_carry_stays_narrow(self) -> None:
         c = Circuit()

@@ -70,8 +70,9 @@ def benchmark_circuit(name: str, c: Circuit) -> tuple[bool, int, int, int, float
     print(
         f"{name:12s} nvars={c.nvars:4d} factors={len(c.factors):4d} "
         f"sat={str(table.sat):5s} table_width={table.width:3d} "
-        f"table_time={t_table:8.4f}s bdd_width={bdd.width:3d} "
-        f"bdd_nodes={bdd.node_count:6d} bdd_time={t_bdd:8.4f}s"
+        f"table_cost={table.schedule_cost} table_time={t_table:8.4f}s "
+        f"bdd_width={bdd.width:3d} bdd_nodes={bdd.node_count:6d} "
+        f"bdd_cost={bdd.schedule_cost} bdd_time={t_bdd:8.4f}s"
     )
     return table.sat, table.width, bdd.width, bdd.node_count, t_table, t_bdd
 
