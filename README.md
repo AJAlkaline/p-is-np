@@ -44,3 +44,19 @@ oh hey guys good news we figured out the pigeon thing
 
 technical docs, benchmark suite, measured results, and the synthetic
 ECDSA lab: **[BENCHMARKS.md](BENCHMARKS.md)** — one-minute tour: `python demo.py`
+
+## Machine-checked proof core (Lean)
+
+The machine-checked *conditional* core of the P = NP claim lives in
+**[deadman/proof/](deadman/proof/README.md)**: quotient/trace semantics
+(`Quotient.lean`), the schedule-width form of the verifier bound
+(`Consolidation.lean` — width-bounded schedules ⇒ polynomial-time verifier;
+with a polynomial schedule constructor, exact polynomial-time 3SAT decision
+⇒ P = NP), and the flat-direction machinery with the exact open statement
+(`E1.lean` — `E1Statement`). Zero `sorry`, standard axioms only
+(`propext`, `Classical.choice`, `Quot.sound`).
+
+What remains open is E1 itself: that every polynomial verifier admits such an
+order/bound. A polynomial verifier with no such order is a proof of P ≠ NP —
+that is the falsifiable content of this claim. Full claims ledger and honest
+scope: **[deadman/WHATS-PROVEN.md](deadman/WHATS-PROVEN.md)**.
