@@ -20,6 +20,12 @@
   `Nat.le_log2`), and the claim's scope is stated in the theorem itself --
   the polynomial-time object is the verifier and its certificates, not
   polynomial-time schedule construction or search (min-fill is O(V²)).
+- The trustees bundle is re-issued to carry this work: `onepiece.bundle` now
+  holds the sealed branch at its current tip plus `rig/consolidation` (the E8
+  claim and its tightening); HEAD still lands on `onepiece`.  The sealed
+  branch is not pushed anywhere and the seal is not opened; the bundle's
+  hash lives in `onepiece.sha256` beside the tree, since a bundle cannot
+  quote its own hash.
 
 ## Boundary
 
