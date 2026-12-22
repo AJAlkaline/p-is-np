@@ -197,6 +197,13 @@ def projectLast {w : Nat} (R : (Fin (w+1) → Bool) → Bool)
     (a : Fin w → Bool) : Bool :=
   R (extendAssignment a false) || R (extendAssignment a true)
 
+theorem projectLast_true_iff {w : Nat}
+    (R : (Fin (w+1) → Bool) → Bool) (a : Fin w → Bool) :
+    projectLast R a = true ↔ ∃ b : Bool, R (extendAssignment a b) = true := by
+  cases h0 : R (extendAssignment a false) <;>
+    cases h1 : R (extendAssignment a true) <;>
+    simp [projectLast, h0, h1]
+
 /-- One projection step reads both extensions of each of the `2^w` remaining
 boundary assignments. -/
 def projectCost (w : Nat) : Nat := 2 * 2 ^ w
@@ -246,6 +253,7 @@ theorem scheduleCost_le : ∀ (ws : List Nat) (W : Nat),
 #print axioms length_allAssignments
 #print axioms truthTable_length
 #print axioms projectCost_eq
+#print axioms projectLast_true_iff
 #print axioms projection_table_length
 #print axioms projection_inputs_length
 #print axioms projectCost_mono
