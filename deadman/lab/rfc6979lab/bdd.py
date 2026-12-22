@@ -308,6 +308,33 @@ class BDDManager:
 
 
 @dataclass(frozen=True)
+class BDDStep:
+    """One replayable BDD bucket-elimination step.
+
+    All root IDs refer to the manager whose variable order is trace.order.
+    ``op == 'and'`` conjoins inputs; ``op == 'elim'`` conjoins inputs and then
+    existentially eliminates ``var``.
+    """
+
+    op: str
+    inputs: tuple[int, ...]
+    var: int | None
+    output: int
+
+
+@dataclass(frozen=True)
+class BDDProofTrace:
+    order: tuple[int, ...]
+    inputs: tuple[Relation, ...]
+    input_roots: tuple[int, ...]
+    steps: tuple[BDDStep, ...]
+    result_root: int
+    nvars: int
+    model: tuple[bool, ...] | None
+    sat: bool
+
+
+@dataclass(frozen=True)
 class BDDSolveResult:
     sat: bool
     model: tuple[bool, ...] | None
@@ -317,6 +344,96 @@ class BDDSolveResult:
     n_factors: int
     n_steps: int
     node_count: int
+    trace: BDDProofTrace
+
+
+def _and_roots(manager: BDDManager, roots: Sequence[int]) -> int:
+    out = 1
+    for root in roots:
+        out = manager.and_(out, root)
+    return out
+
+
+def verify_bdd_trace(
+    trace: BDDProofTrace,
+    factors: Sequence[Relation | tuple[Sequence[int], int]] | None = None,
+) -> bool:
+    """Replay a BDD trace in a fresh manager and check its model."""
+
+    try:
+        if not isinstance(trace, BDDProofTrace):
+            return False
+        if not isinstance(trace.order, tuple) or len(set(trace.order)) != len(trace.order):
+            return False
+        if not isinstance(trace.inputs, tuple) or not all(
+            isinstance(rel, Relation) for rel in trace.inputs
+        ):
+            return False
+        if not isinstance(trace.input_roots, tuple) or not isinstance(trace.steps, tuple):
+            return False
+        if not isinstance(trace.nvars, int) or trace.nvars < 0:
+            return False
+
+        inputs = [_normalize_relation(rel) for rel in trace.inputs]
+        if factors is not None:
+            expected = sorted(
+                (rel.scope, rel.table)
+                for rel in (
+                    _normalize_relation(_coerce_relation(factor)) for factor in factors
+                )
+            )
+            got = sorted((rel.scope, rel.table) for rel in inputs)
+            if expected != got:
+                return False
+
+        manager = BDDManager(trace.order)
+        roots = tuple(manager.from_relation(rel) for rel in inputs)
+        if roots != trace.input_roots:
+            return False
+        known = set(roots)
+        for step in trace.steps:
+            if not isinstance(step, BDDStep):
+                return False
+            if not isinstance(step.inputs, tuple) or any(root not in known for root in step.inputs):
+                return False
+            inputs_root = _and_roots(manager, step.inputs)
+            if step.op == "and":
+                if step.var is not None:
+                    return False
+                derived = inputs_root
+            elif step.op == "elim":
+                if step.var is None or step.var not in manager._var_level:
+                    return False
+                derived = manager.exists_var(inputs_root, step.var)
+            else:
+                return False
+            if derived != step.output:
+                return False
+            known.add(derived)
+
+        if not trace.steps or trace.steps[-1].output != trace.result_root:
+            return False
+        if trace.result_root not in (0, 1):
+            return False
+        if bool(trace.result_root) != bool(trace.sat):
+            return False
+
+        if trace.sat:
+            if trace.model is None or len(trace.model) != trace.nvars:
+                return False
+            if any(not isinstance(v, bool) for v in trace.model):
+                return False
+            for rel in inputs:
+                if any(v >= trace.nvars for v in rel.scope):
+                    return False
+                if not evaluate_relation(rel, trace.model):
+                    return False
+        else:
+            if trace.model is not None:
+                return False
+        return True
+    except (TypeError, ValueError, IndexError, KeyError, AttributeError):
+        return False
 
 
 def solve_bdd(
@@ -324,6 +441,7 @@ def solve_bdd(
     nvars: int | None = None,
     order: Sequence[int] | None = None,
     method: str = "minfill",
+    verify: bool = True,
 ) -> BDDSolveResult:
     """Solve a factor system by exact BDD bucket elimination."""
 
@@ -344,36 +462,33 @@ def solve_bdd(
     active: list[tuple[int, set[int]]] = [
         (root, set(manager.support_vars(root))) for root in roots
     ]
-    steps = 0
+    trace_steps: list[BDDStep] = []
     width = 0
     for var in order:
         idxs = [i for i, (root, scope) in enumerate(active) if var in scope]
         if not idxs:
             continue
-        combined = 1
-        for i in idxs:
-            combined = manager.and_(combined, active[i][0])
+        input_roots = tuple(active[i][0] for i in idxs)
+        combined = _and_roots(manager, input_roots)
         out = manager.exists_var(combined, var)
         out_scope = set(manager.support_vars(out))
-        steps += 1
         width = max(width, len(out_scope))
+        trace_steps.append(BDDStep("elim", input_roots, var, out))
         chosen = set(idxs)
         active = [pair for i, pair in enumerate(active) if i not in chosen]
         active.append((out, out_scope))
 
     if any(scope for _, scope in active):
         raise RuntimeError("BDD elimination left non-constant factors")
-    final = 1
-    for root, _ in active:
-        final = manager.and_(final, root)
+    final_inputs = tuple(root for root, _ in active)
+    final = _and_roots(manager, final_inputs)
     if final not in (0, 1):
         raise RuntimeError("BDD final relation is not a terminal")
+    trace_steps.append(BDDStep("and", final_inputs, None, final))
 
     sat = final == 1
     if sat:
-        all_root = 1
-        for root in roots:
-            all_root = manager.and_(all_root, root)
+        all_root = _and_roots(manager, roots)
         bdd_model = manager.model(all_root)
         if bdd_model is None:
             raise RuntimeError("saturated BDD has no model")
@@ -388,6 +503,19 @@ def solve_bdd(
     else:
         model = None
 
+    trace = BDDProofTrace(
+        order=tuple(order),
+        inputs=tuple(relations),
+        input_roots=tuple(roots),
+        steps=tuple(trace_steps),
+        result_root=final,
+        nvars=nvars,
+        model=model,
+        sat=sat,
+    )
+    if verify and not verify_bdd_trace(trace, relations):
+        raise RuntimeError("internal error: BDD trace failed verification")
+
     return BDDSolveResult(
         sat=sat,
         model=model,
@@ -395,6 +523,7 @@ def solve_bdd(
         order=tuple(order),
         nvars=nvars,
         n_factors=len(relations),
-        n_steps=steps,
+        n_steps=len(trace_steps),
         node_count=manager.node_count,
+        trace=trace,
     )
