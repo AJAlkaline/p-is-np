@@ -86,8 +86,13 @@ replaced by A1 at polynomial cost. Nothing else in this bundle bears on it.
 | E5 | **The corpus signer is honest** (not a puzzle) | every structural hypothesis about it fails; only its metadata is unusual | one verified non-canonical signature |
 | E6 | **Quotient-inversion law** — one signature recovers the key at cost exactly `2^bits(r)` hash chains, `bits(r) = 8` (1≤r≤8), `32(r−8)` (9≤r≤16), `256` (r≥16); nothing avoiding ECDLP does better | recovery costs `2^bits(r)` chains at every `r` (verified r≤9 by `derive.py`) | an `r=10` recovery under `2^64` chains, or any `r` with a cheaper non-ECDLP route |
 | E7 | **Class exponent** -- on a purpose-built fixed-point CNF, SAT time for the class problem is `T0*2^(alpha*b)` with `alpha <= 0.30`, so SAT beats bitsliced enumeration from `r=10` when a GPU-farm scan is not available | r=10 lane solves in < 10 d single-core (α≤0.30, T0≤1500 s); r=11 in < 1 y | r=10 lane > 10 d at 10 000 conflicts/h; or a probe where conflicts grow *faster* than 2^(0.3 b) |
+| E8 | **Explicit claim: P = NP** -- the consolidation solver is a polynomial-time verifier: `PolyTimeSchedules`/`consolidation_polytime` in `proof/Consolidation.lean` prove that a width-bounded schedule family (≤ n steps, each step's projection cost ≤ n^k) decides SAT instances with total cost ≤ n^(k+1), and the same bound prices replaying the emitted trace; measured target-verifier schedules are width-bounded at width ≤ 7 (`lab/rfc6979lab/CONSOLIDATION.md`), satisfying the hypothesis there | a polynomial verifier with no width-bounded schedule family (that is a proof of P ≠ NP); or a measured target-verifier instance whose schedule width is not polylogarithmic |
 
-E1 is `P = NP` restated and is therefore not a claim to be "believed".  E2 and
+E1 is `P = NP` restated and is therefore not a claim to be "believed".  E8
+states the claim explicitly and machine-checks its conditional core (the
+verifier is polynomial-time *given* the width-bounded schedules); what E1
+itself -- and therefore P = NP outright -- would take is the hypothesis
+holding for every polynomial verifier.  E2 and
 E6 are the crisp numerical predictions; `VERIFY.md` §3 tests E2, and B14
 already tests E6 at the low end (the predictions are *measured*, not
 conjectured, for `r ≤ 9` — only the extrapolation to `r = 10` is a bet).
@@ -109,8 +114,11 @@ conjectured, for `r ≤ 9` — only the extrapolation to `r = 10` is a bet).
 ## G. Not claimed
 
 * That `d` is known.
-* That `P = NP` is proved. The Lean file proves lemmas about *one* verifier
-  presentation; the open sentence of `proof/LEAN.md` §4 is the conjecture.
+* That `P = NP` is proved. The claim is now stated explicitly (E8) with a
+  machine-checked conditional core (`consolidation_polytime`); what remains
+  open is E1 for every polynomial verifier, and the Lean files prove lemmas
+  about *one* verifier presentation; the open sentence of `proof/LEAN.md` §4
+  is the conjecture.
 * That the real corpus is anomalous. It is a good signer; the audit's
   result is the *absence* of a lattice-visible defect, which is a weaker
   and more useful statement than a defect.

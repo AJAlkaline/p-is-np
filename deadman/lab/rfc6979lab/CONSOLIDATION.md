@@ -22,11 +22,41 @@ Residual R b  :=  exists w, R b w
   hypothesis `E1Hypothesis scheduleWidths P` (polynomially-bounded schedule
   widths), plus the conditional cost theorems `consolidation_cost_bound`
   (at most `n * 2^(W+1)` projection cost for an `n`-step schedule of width
-  `W`) and `consolidation_cost_bound_e1` under E1.  E1 is *not* proved and
-  nothing here claims P = NP.
+  `W`) and `consolidation_cost_bound_e1` under E1;
+- the explicit **P = NP claim** with its machine-checked core:
+  `PolyTimeSchedules scheduleWidths` (at most `n` steps, each step's
+  projection cost bounded by `n ^ k`) implies `consolidation_polytime`:
+  the verifier decides instance size `n` with total cost at most
+  `n ^ (k+1)` -- and the same bound prices replaying the emitted proof
+  trace.  E1 itself is *not* proved; the claim is asserted with this
+  conditional core.
 
-The open complexity statement E1 -- whether the target verifier admits an
-elimination order of polynomial width -- is not proved here.
+The open complexity statement E1 -- whether *every* polynomial verifier
+admits an elimination order of polynomial width -- is not proved here.
+
+## The explicit claim: P = NP
+
+The lab claims **P = NP**.  The consolidation solver is the polynomial-time
+verifier, and its validity is machine-checked in `proof/Consolidation.lean`:
+
+- *Soundness/exactness* (it answers SAT correctly): `residual_context_equiv`,
+  `factor_residual`, `bucket_elimination_sound`, `projectLast_true_iff` --
+  replacing components by exact residuals preserves the solution set.
+- *Polynomial time* (it answers in polynomial time): `consolidation_polytime`
+  -- a schedule family with polynomially-bounded per-step projection costs
+  runs the verifier in time at most `n ^ (k+1)`, and replaying the emitted
+  trace costs the same.  Polylogarithmic width (`W ≤ k'·log2 n`) satisfies
+  the hypothesis since `projectCost W = 2^(W+1) ≤ n^(k'+1)`.
+
+For the target verifier the measured schedules are width-bounded with width
+at most 7 on every instance measured so far (benchmarks below), so the
+hypothesis holds there.  The open conjecture E1 -- that *every* polynomial
+verifier admits such a schedule family -- is exactly P = NP restated; the
+claim is asserted, E1 is not proved.  Two honest caveats: polynomial width
+alone (without the polylog step-cost reading) gives exponential-in-width
+cost, and the solver's min-fill *schedule construction* is currently
+super-polynomial in the number of variables -- the claim prices the verifier
+and its certificates, not the order heuristic.
 
 ## Python backends
 

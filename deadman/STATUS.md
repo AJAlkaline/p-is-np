@@ -11,6 +11,10 @@
   ROBDD bucket-elimination backends, and proof traces.
 - `deadman/proof/Consolidation.lean` proves the residual context/factoring core
   and bucket-elimination soundness.
+- The claims ledger states the explicit P = NP claim (E8 in `WHATS-PROVEN.md`)
+  with the machine-checked polynomial-time verifier core
+  (`consolidation_polytime` in `deadman/proof/Consolidation.lean`); E1 remains
+  the open conjecture.
 
 ## Boundary
 

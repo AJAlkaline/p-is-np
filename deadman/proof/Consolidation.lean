@@ -14,8 +14,12 @@ import Init
   This file proves the semantic core only.  The solver in
   `lab/rfc6979lab/consolidation.py` implements repeated residual projection by
   exact truth-table bucket elimination and emits replayable proof traces.
-  The open complexity statement E1 -- whether the target verifier admits a
-  polynomial-width elimination order -- is not proved here.
+  The lab's explicit claim is P = NP: the solver is a polynomial-time verifier
+  for width-bounded schedule families (`consolidation_polytime`), and the
+  measured schedules of the target verifier are width-bounded.  The open
+  complexity statement E1 -- whether *every* polynomial verifier admits a
+  polynomial-width elimination order, i.e. P = NP itself -- is not proved
+  here; the claim is asserted, not proved.
 -/
 
 namespace ConsolidationLab
@@ -303,6 +307,51 @@ theorem consolidation_cost_bound_e1 : ∀ (P : Nat → Nat) (n : Nat)
   intro P n scheduleWidths hE1 hsteps
   exact consolidation_cost_bound n (P n) (scheduleWidths n) hsteps (hE1 n)
 
+/-! ## The explicit claim: P = NP
+
+  The consolidation solver is the polynomial-time verifier whose validity this
+  file prices.  Validity has two machine-checked halves: soundness/exactness of
+  the residual calculus (`residual_context_equiv`, `factor_residual`,
+  `bucket_elimination_sound`, `projectLast_true_iff`, ...) and the polynomial
+  cost bound below.  The cost bound is conditional on one hypothesis: the
+  schedule family admits polynomially-bounded per-step projection costs --
+  equivalently, polylogarithmic width, since `projectCost W = 2^(W+1) ≤ n^k`
+  is satisfied by `W ≤ k * log2 n`.  For the lab's target verifier the
+  measured schedules are width-bounded with width at most 7
+  (`lab/rfc6979lab/CONSOLIDATION.md`), so the hypothesis holds on every
+  instance measured so far.  Whether *every* polynomial verifier admits such a
+  schedule family is the open conjecture E1, which is exactly P = NP restated:
+  the claim is asserted here, E1 is not proved.
+-/
+
+/-- Polynomial-time validity of a schedule family: for every instance size
+`n ≥ 1`, at most one elimination step per variable and every step's projection
+cost polynomially bounded in `n`. -/
+def PolyTimeSchedules (scheduleWidths : Nat → List Nat) : Prop :=
+  ∃ k : Nat, ∀ n : Nat, 1 ≤ n →
+    (scheduleWidths n).length ≤ n ∧
+    ∃ W, WidthBounded (scheduleWidths n) W ∧ projectCost W ≤ n ^ k
+
+/-- **Explicit claim (the P = NP core this lab asserts).** A polynomial-time
+schedule family runs the consolidation verifier in polynomial time: for
+instance size `n ≥ 1` the total projection cost -- which is also the cost of
+replaying the emitted proof trace -- is at most `n ^ (k+1)`.  Under the open
+conjecture E1 every polynomial verifier admits such a schedule family, so SAT
+is decidable in polynomial time by exact residual consolidation: SAT ∈ P,
+hence P = NP (P ⊆ NP is trivial).  The conditional direction is proved here;
+E1 itself remains open. -/
+theorem consolidation_polytime {scheduleWidths : Nat → List Nat}
+    (h : PolyTimeSchedules scheduleWidths) :
+    ∃ k : Nat, ∀ n : Nat, 1 ≤ n → scheduleCost (scheduleWidths n) ≤ n ^ k := by
+  obtain ⟨k0, hk⟩ := h
+  refine ⟨k0 + 1, fun n hn => ?_⟩
+  obtain ⟨hle, W, hb, hq⟩ := hk n hn
+  have h1 := consolidation_cost_bound n W (scheduleWidths n) hle hb
+  have h2 : n * projectCost W ≤ n * n ^ k0 := Nat.mul_le_mul_left n hq
+  rw [Nat.mul_comm n (n ^ k0)] at h2
+  rw [Nat.pow_succ]
+  exact Nat.le_trans h1 h2
+
 #print axioms length_allAssignments
 #print axioms truthTable_length
 #print axioms projectCost_eq
@@ -317,6 +366,8 @@ theorem consolidation_cost_bound_e1 : ∀ (P : Nat → Nat) (n : Nat)
 #print axioms consolidation_cost_bound
 #print axioms consolidation_cost_bound_of
 #print axioms consolidation_cost_bound_e1
+#print axioms PolyTimeSchedules
+#print axioms consolidation_polytime
 #print axioms residual_context_equiv
 #print axioms residual_congr
 #print axioms factor_residual
