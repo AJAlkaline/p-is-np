@@ -406,6 +406,40 @@ theorem collapse_trans {S T U : List (((Nat → Bool) → Bool) × List Nat)} {q
   width := h2.width
   small := h2.small
 
+/-- A single-variable factor collapses: after the ∃-elimination of `v` the
+state is constant, so the sweep width is ≤ 1.  (First non-trivial Collapse
+instance: a factor of support ≤ 1.) -/
+theorem collapse_single_var {F : (Nat → Bool) → Bool} {v : Nat}
+    (hF : DependsOn F [v]) :
+    Collapse [(F, [v])] [(F, [v])] 1 := by
+  refine ⟨fun _ => rfl, ?_, ?_⟩
+  · intro pre post hpre
+    cases pre with
+    | nil =>
+      exact ⟨[], by simp, fun x y _ => rfl⟩
+    | cons p rest =>
+      simp only [List.cons_append] at hpre
+      injection hpre with hp hrest
+      have hp2 : p = (F, [v]) := hp.symm
+      have hr2 : rest = [] := (List.append_eq_nil_iff.mp hrest.symm).1
+      subst hp2
+      subst hr2
+      refine ⟨[], by simp, ?_⟩
+      intro x y _
+      simp only [sweep, step, elimList, elim, Bool.true_and]
+      have hb : ∀ (a : Nat → Bool) (b : Bool), F (upd a v b) = F (upd x v b) := by
+        intro a b
+        apply hF
+        intro w hw
+        have hwv : w = v := by simpa using hw
+        subst hwv
+        simp [upd]
+      rw [hb y false, hb y true]
+  · intro p hp
+    simp only [List.mem_singleton] at hp
+    subst hp
+    exact ⟨[v], by simp, hF⟩
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
@@ -417,5 +451,6 @@ theorem collapse_trans {S T U : List (((Nat → Bool) → Bool) × List Nat)} {q
 #print axioms satStream_iff
 #print axioms collapse_sat
 #print axioms collapse_trans
+#print axioms collapse_single_var
 
 end SweepLab
