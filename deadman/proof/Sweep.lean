@@ -319,6 +319,30 @@ theorem dependsOn_step {R F : (Nat → Bool) → Bool} {S T : List Nat} {dv : Li
     rw [h1, h2]
   exact dependsOn_elimList (fun x => R x && F x) dv (S ++ T) hRF
 
+/-- The sweep-width property of a stream: after every prefix, the state
+depends on at most `q` variables. -/
+def SweepWidthLe (R : (Nat → Bool) → Bool)
+    (steps : List (((Nat → Bool) → Bool) × List Nat)) (q : Nat) : Prop :=
+  ∀ (pre post : List (((Nat → Bool) → Bool) × List Nat)),
+    steps = pre ++ post →
+      ∃ S : List Nat, S.length ≤ q ∧ DependsOn (sweep R pre) S
+
+/-! ### SWEEP-WIDTH CONJECTURE (the "verifier forces polynomiality" form)
+
+  For every polynomial-size verifier circuit `V` on input `x` and witness `w`,
+  and every poly-size circuit of a non-invertible function `h`, the combined
+  constraint system (the gates of `h` and `V` in a common stream order) has
+  `SweepWidthLe R steps q` with `q = polylog` in the circuit size — so
+  `sweep_sound` + the table-cost bound of `Consolidation.lean` decide the
+  search for `w` in polynomial time.  The conjecture is not proved here.
+
+  Measured (lab): the audit pair instance collapses to `O(log n)` (Euclid /
+  floor_sum); the RFC6979+ECDSA verifier circuit (read-truncated, 1 signature)
+  has natural sweep boundary 1723, popcount-tail boundary 779, affine
+  collapse to 256 (the key `d`), and — read-truncated to ≤ 8 rounds — a
+  projection collapse to 8 bits (2^8 classes), where `d` is recovered
+  exactly. -/
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
@@ -326,5 +350,6 @@ theorem dependsOn_step {R F : (Nat → Bool) → Bool} {S T : List Nat} {dv : Li
 #print axioms dependsOn_elim
 #print axioms dependsOn_elimList
 #print axioms dependsOn_step
+#print axioms SweepWidthLe
 
 end SweepLab
