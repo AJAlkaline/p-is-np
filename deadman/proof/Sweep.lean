@@ -594,6 +594,40 @@ theorem sweepWidthLe_of_boundary {steps : List SF} {q : Nat}
   exact sweepA_dependsOn (fun _ => true) s1 [] (fun _ _ _ => rfl)
     (fun s hs => hsup s (by rw [hsplit]; simp [hs]))
 
+/-! ## The sweep-width conjecture (E9) as a proposition, and the cost bridge -/
+
+/-- Polylogarithmic width: `q ≤ k·log₂ n + k` for a fixed exponent `k`. -/
+def PolyLogWidth (q n : Nat) : Prop :=
+  ∃ k : Nat, q ≤ k * Nat.log2 n + k
+
+/-- **The sweep-width conjecture (E9)**, per instance: the stream `S` collapses
+(a sound width-reducing rewrite, `Collapse`) to a stream `T` of polylog sweep
+width (with small-support factors, as `Collapse` requires).  Together with
+`sweep_sound` and the table-cost bound of `Consolidation.lean` this is the
+P = NP step.  The conjecture is asserted here, not proved. -/
+def SweepWidthConjecture (n : Nat)
+    (S : List (((Nat → Bool) → Bool) × List Nat)) : Prop :=
+  ∃ (q : Nat) (T : List (((Nat → Bool) → Bool) × List Nat)),
+    PolyLogWidth q n ∧ Collapse S T q
+
+/-- Cost arithmetic of the bridge: a polylogarithmic width `q` makes the
+state table `2^q` polynomial (`2^q ≤ 2^k · n^k`). -/
+theorem two_pow_le_poly {q n k : Nat} (hn : 1 ≤ n)
+    (hq : q ≤ k * Nat.log2 n + k) :
+    2 ^ q ≤ 2 ^ k * n ^ k := by
+  have hlog : 2 ^ (Nat.log2 n) ≤ n :=
+    (Nat.le_log2 (by omega)).mp (Nat.le_refl _)
+  have h2 : 2 ^ q ≤ 2 ^ (k * Nat.log2 n + k) :=
+    Nat.pow_le_pow_right (by decide) hq
+  have h3 : 2 ^ (k * Nat.log2 n + k) = 2 ^ k * (2 ^ (Nat.log2 n)) ^ k := by
+    rw [Nat.pow_add, Nat.mul_comm k (Nat.log2 n), Nat.pow_mul, Nat.mul_comm]
+  have h4 : (2 ^ (Nat.log2 n)) ^ k ≤ n ^ k := Nat.pow_le_pow_left hlog k
+  calc 2 ^ q ≤ 2 ^ (k * Nat.log2 n + k) := h2
+    _ = 2 ^ k * (2 ^ (Nat.log2 n)) ^ k := h3
+    _ ≤ 2 ^ k * n ^ k := Nat.mul_le_mul_left (2 ^ k) h4
+
+#print axioms two_pow_le_poly
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
