@@ -549,6 +549,51 @@ theorem sweepA_dependsOn (R : (Nat → Bool) → Bool) :
         (dependsOn_step hR (hsup s (by simp)))
         (fun t ht => hsup t (by simp [ht]))
 
+/-- The unannotated (pair) stream of an annotated stream. -/
+def toStream (l : List SF) : List (((Nat → Bool) → Bool) × List Nat) :=
+  l.map (fun s => (s.f, s.dv))
+
+theorem sweep_toStream (R : (Nat → Bool) → Bool) :
+    ∀ (l : List SF), sweep R (toStream l) = sweepA R l
+  | [] => rfl
+  | s :: rest => by
+      show sweep (step R s.f s.dv) (toStream rest) = sweepA (step R s.f s.dv) rest
+      exact sweep_toStream (step R s.f s.dv) rest
+
+theorem exists_prefix_of_toStream :
+    ∀ (steps : List SF) (pre post : List (((Nat → Bool) → Bool) × List Nat)),
+      toStream steps = pre ++ post →
+      ∃ s1 s2 : List SF, steps = s1 ++ s2 ∧ toStream s1 = pre
+  | [], pre, post, h => by
+      have h1 : pre ++ post = [] := h.symm
+      have hp : pre = [] := (List.append_eq_nil_iff.mp h1).1
+      exact ⟨[], [], by simp, by simp [toStream, hp]⟩
+  | s :: rest, pre, post, h => by
+      cases pre with
+      | nil => exact ⟨[], s :: rest, by simp, rfl⟩
+      | cons p pre' =>
+          simp only [toStream, List.map_cons, List.cons_append] at h
+          injection h with hp hrest
+          obtain ⟨s1, s2, hsplit, hpre⟩ := exists_prefix_of_toStream rest pre' post hrest
+          refine ⟨s :: s1, s2, ?_, ?_⟩
+          · simp [hsplit]
+          · simp only [toStream, List.map_cons] at hpre ⊢
+            rw [hpre, hp]
+
+/-- **Boundary bound ⇒ sweep width.**  If every factor of a support-annotated
+stream depends on its support and all intermediate boundary sizes are ≤ q,
+then the unannotated stream has sweep width ≤ q. -/
+theorem sweepWidthLe_of_boundary {steps : List SF} {q : Nat}
+    (hsup : ∀ s ∈ steps, DependsOn s.f s.T)
+    (hb : ∀ (s1 s2 : List SF), steps = s1 ++ s2 → (bndLast [] s1).length ≤ q) :
+    SweepWidthLe (fun _ => true) (toStream steps) q := by
+  intro pre post hpre
+  obtain ⟨s1, s2, hsplit, hpre'⟩ := exists_prefix_of_toStream steps pre post hpre
+  refine ⟨bndLast [] s1, hb s1 s2 hsplit, ?_⟩
+  rw [← hpre', sweep_toStream]
+  exact sweepA_dependsOn (fun _ => true) s1 [] (fun _ _ _ => rfl)
+    (fun s hs => hsup s (by rw [hsplit]; simp [hs]))
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
@@ -564,5 +609,8 @@ theorem sweepA_dependsOn (R : (Nat → Bool) → Bool) :
 #print axioms elimList_const_of_dependsOn
 #print axioms collapse_factor
 #print axioms sweepA_dependsOn
+#print axioms sweep_toStream
+#print axioms exists_prefix_of_toStream
+#print axioms sweepWidthLe_of_boundary
 
 end SweepLab
