@@ -23,17 +23,21 @@ standard Lean axioms (`propext`, `Classical.choice`, `Quot.sound`).
   polynomial-time schedule-*search* is claimed.
 - **`E1.lean`** — the flat-direction (live-fraction) reading of E1: the
   pigeonhole/partition machinery (`liveCount_partition`, `flat_step`,
-  `flat_descent`), the A2→A1 collapse core (`e1_collapses_a2`), and the
-  universal conjecture `E1Statement` stated exactly as open.
+  `flat_descent`), the A2→A1 collapse core (`e1_collapses_a2`), the *weak*
+  flat direction which is free (`flat_weak`: `q = n` suffices for every
+  verifier), unconditional witness reachability (`e1_reach`), and the
+  universal polylog conjecture `E1Statement` stated exactly as open.
 
 ## What is not proved here
 
 **E1 itself** — that every polynomial verifier admits an elimination order and
-a polynomial fatness/width bound. A polynomial verifier with no such order is
-a proof of P ≠ NP; that is the falsifiable content of this repository's claim.
-The bridge between the flat-direction form (`E1.lean`) and the schedule-width
-form (`Consolidation.lean`) is stated in prose but not yet formalized as a
-Lean lemma.
+a polylogarithmic fatness/width bound. A polynomial verifier with no such
+order is a proof of P ≠ NP; that is the falsifiable content of this
+repository's claim. The bridge between the flat-direction form (`E1.lean`)
+and the schedule-width form (`Consolidation.lean`) is stated in prose but not
+yet formalized as a Lean lemma: neither form implies the other for general
+verifiers, and the P = NP chain runs through the width form via the
+polylogarithmic cost theorems.
 
 ## Measured claims
 
