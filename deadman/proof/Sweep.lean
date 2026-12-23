@@ -510,6 +510,45 @@ theorem collapse_factor {F : (Nat → Bool) → Bool} {S : List Nat}
     subst hp
     exact ⟨S, Nat.le_refl _, hF⟩
 
+/-! ## Boundary calculus for whole streams
+
+  A support-annotated stream `SF` (factor, support, dead list).  `bndLast`
+  computes the boundary: `S ↦ (S ++ T) \ dv` at each step.  Then the sweep
+  state after the whole stream depends on exactly that boundary —
+  `sweepA_dependsOn` (the whole-stream form of `dependsOn_step`).  This is
+  what turns a list of per-step support annotations into the
+  `SweepWidthLe` certificate: width ≤ q iff every intermediate boundary
+  has size ≤ q. -/
+
+/-- A support-annotated stream element. -/
+structure SF where
+  f : (Nat → Bool) → Bool
+  T : List Nat
+  dv : List Nat
+
+/-- The sweep over a support-annotated stream. -/
+def sweepA (R : (Nat → Bool) → Bool) : List SF → (Nat → Bool) → Bool
+  | [] => R
+  | s :: rest => sweepA (step R s.f s.dv) rest
+
+/-- The boundary recursion: the support of the state after all steps. -/
+def bndLast (S : List Nat) : List SF → List Nat
+  | [] => S
+  | s :: rest => bndLast ((S ++ s.T).filter (fun u => decide (u ∉ s.dv))) rest
+
+/-- The sweep state after a support-annotated stream depends on the boundary. -/
+theorem sweepA_dependsOn (R : (Nat → Bool) → Bool) :
+    ∀ (steps : List SF) (S : List Nat),
+      DependsOn R S →
+      (∀ s ∈ steps, DependsOn s.f s.T) →
+      DependsOn (sweepA R steps) (bndLast S steps)
+  | [], _, hR, _ => hR
+  | s :: rest, S, hR, hsup =>
+      sweepA_dependsOn (step R s.f s.dv) rest
+        ((S ++ s.T).filter (fun u => decide (u ∉ s.dv)))
+        (dependsOn_step hR (hsup s (by simp)))
+        (fun t ht => hsup t (by simp [ht]))
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
@@ -524,5 +563,6 @@ theorem collapse_factor {F : (Nat → Bool) → Bool} {S : List Nat}
 #print axioms collapse_single_var
 #print axioms elimList_const_of_dependsOn
 #print axioms collapse_factor
+#print axioms sweepA_dependsOn
 
 end SweepLab
