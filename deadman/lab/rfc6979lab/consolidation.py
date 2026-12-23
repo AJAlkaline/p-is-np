@@ -498,19 +498,37 @@ def _eliminate(
     order: Sequence[int],
     steps: list[Step],
 ) -> list[tuple[int, Relation]]:
+    # Bucket elimination: one index per variable, each factor registered under
+    # every variable of its scope.  Identical steps and deps order to the
+    # linear scan (insertion order of the active entries), but linear index
+    # work instead of O(V * |active|) scanning.
+    entries: dict[int, tuple[int, Relation]] = {}
+    buckets: dict[int, list[int]] = {}
+    counter = 0
+    for rid, rel in active:
+        entries[counter] = (rid, rel)
+        for v in rel.scope:
+            buckets.setdefault(v, []).append(counter)
+        counter += 1
     for var in order:
-        idxs = [i for i, (_, relation) in enumerate(active) if var in relation.scope]
+        bucket = buckets.get(var)
+        if not bucket:
+            continue
+        idxs = [e for e in bucket if e in entries]
         if not idxs:
             continue
-        deps = tuple(active[i][0] for i in idxs)
-        combined = and_many(active[i][1] for i in idxs)
+        deps = tuple(entries[e][0] for e in idxs)
+        combined = and_many(entries[e][1] for e in idxs)
         out = exists_relation(combined, var)
         out_id = store.intern(out)
         steps.append(Step("elim", deps, var, out_id))
-        chosen = set(idxs)
-        active = [pair for i, pair in enumerate(active) if i not in chosen]
-        active.append((out_id, out))
-    return active
+        for e in idxs:
+            del entries[e]
+        entries[counter] = (out_id, out)
+        for v in out.scope:
+            buckets.setdefault(v, []).append(counter)
+        counter += 1
+    return list(entries.values())
 
 
 def _reconstruct_model(
