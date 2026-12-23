@@ -20,15 +20,19 @@ import Init
      parent's live set exactly (the pigeonhole foundation).
   * `flat_step`        -- a non-dead prefix has a non-dead child, and one
      child carries at least half the parent's live mass.
-  * `flat_descent`     -- a fat root stays fat forever: the constructed path
-     never dies.
-  * `e1_collapses_a2`  -- the machine-checked core of "A2 collapses to A1":
-     under a flat order, a satisfiable verifier's witness is *named* by a
-     chain of at most `n` non-dead extensions -- the assumed witness of A2 is
-     replaced by the constructed path of A1.
-  * `E1Statement`      -- the universal conjecture, exactly as open: for
-     every verifier there is an order and a polynomial `q` making the profile
-     hold.  E1 itself is *not* proved here; the descent machinery is.
+   * `flat_descent`     -- a fat root stays fat forever: the constructed path
+      never dies.
+   * `e1_collapses_a2`  -- the machine-checked core of "A2 collapses to A1":
+      under a flat order, a satisfiable verifier's witness is *named* by a
+      chain of at most `n` non-dead extensions -- the assumed witness of A2 is
+      replaced by the constructed path of A1.
+   * `flat_weak`        -- the weak flat direction is FREE: with `q = n` every
+      verifier is flat.  `e1_reach` -- reachability of a witness is therefore
+      unconditional, for every order.  The open conjecture is cheap choice,
+      not reachability.
+   * `E1Statement`      -- the universal conjecture in its strong
+      (polylogarithmic-`q`) form, exactly as open.  E1 itself is *not* proved
+      here; the descent machinery is.
 -/
 
 namespace E1Lab
@@ -278,21 +282,61 @@ theorem e1_collapses_a2 {n : Nat} (φ : (Fin n → Bool) → Bool) (σ : Nat →
     rw [Bool.and_eq_true] at htest
     exact ⟨p, a, htest.1, htest.2⟩
 
-/-- **E1, the universal statement** -- exactly as open in WHATS-PROVEN.md:
-every verifier on every width admits an elimination order and a polynomial
-fatness bound.  (The polynomial-qualifier on "polynomial verifier" prices φ's
-own evaluation; it does not change the shape of this statement.) -/
+/-- Elimination never grows the live set: each child's live count is at most
+the parent's. -/
+theorem liveCount_child_le {n : Nat} (φ : (Fin n → Bool) → Bool) (σ : Nat → Fin n)
+    (i : Nat) (p : Nat → Bool) (b : Bool) :
+    liveCount φ σ (i+1) (upd p i b) ≤ liveCount φ σ i p := by
+  have hpart := liveCount_partition φ σ i p
+  cases b with
+  | false => omega
+  | true => omega
+
+/-- **The weak flat direction is free.**  With `q = n` every verifier is flat:
+each elimination at most halves the live count (the partition lemma), so on
+every live prefix `2^n * live ≥ 2^n`.  This is the trivial end of the
+flatness scale; the conjecture is that `q` can be taken polylogarithmic. -/
+theorem flat_weak : ∀ (n : Nat) (φ : (Fin n → Bool) → Bool) (σ : Nat → Fin n),
+    FlatProfile φ σ n := by
+  intro n φ σ i _ p hp
+  have h1 : 1 ≤ liveCount φ σ i p := hp
+  calc 2 ^ n * liveCount φ σ i p ≥ 2 ^ n * 1 :=
+        Nat.mul_le_mul_left (2 ^ n) h1
+    _ = 2 ^ n := Nat.mul_one (2 ^ n)
+
+/-- **Unconditional reachability.**  For every verifier and *every* order, a
+satisfying witness is reachable by a chain of at most `n` non-dead
+extensions.  The open conjecture is not reachability -- reachability is free.
+The conjecture is that the *choice* of non-dead child can be made cheap,
+which needs polylogarithmic fatness together with the projection structure
+of `Consolidation.lean`. -/
+theorem e1_reach : ∀ (n : Nat) (φ : (Fin n → Bool) → Bool) (σ : Nat → Fin n),
+    (∃ x : Fin n → Bool, φ x = true) →
+    ∃ (p : Nat → Bool) (x : Fin n → Bool),
+      φ x = true ∧ ConsistentB σ n p x = true := by
+  intro n φ σ hroot
+  exact e1_collapses_a2 φ σ n (flat_weak n φ σ) hroot
+
+/-- **E1, the strong (polylog) form** -- the exact open conjecture: every
+verifier admits an elimination order and a *polylogarithmic* fatness bound.
+(The unconstrained-`q` version is trivial by `flat_weak`; polylogarithmic
+fatness is the "invisible flat direction" of WHATS-PROVEN.md.  The bridge to
+the schedule-width reading -- `E1Hypothesis` in `Consolidation.lean` -- is
+stated in prose and remains open: neither form implies the other for general
+verifiers, and the P = NP chain runs through the width form via the
+polylogarithmic cost theorems.) -/
 def E1Statement : Prop :=
   ∀ (n : Nat) (φ : (Fin n → Bool) → Bool),
-    ∃ (σ : Nat → Fin n) (q : Nat), FlatProfile φ σ q
+    ∃ (σ : Nat → Fin n) (q : Nat),
+      (∃ k : Nat, q ≤ k * Nat.log2 n + k) ∧ FlatProfile φ σ q
 
-/-- Under the universal flat-direction statement, the collapse holds for every
-verifier: E1 is exactly "A2 collapses to A1 for all poly verifiers". -/
+/-- Under the universal strong flat-direction statement, the collapse holds for
+every verifier: E1 is exactly "A2 collapses to A1 for all poly verifiers". -/
 theorem e1_universal_collapse (hE1 : E1Statement) (n : Nat)
     (φ : (Fin n → Bool) → Bool) (hroot : ∃ x : Fin n → Bool, φ x = true) :
     ∃ (σ : Nat → Fin n) (q : Nat) (p : Nat → Bool) (x : Fin n → Bool),
       φ x = true ∧ ConsistentB σ n p x = true := by
-  obtain ⟨σ, q, hprof⟩ := hE1 n φ
+  obtain ⟨σ, q, hq, hprof⟩ := hE1 n φ
   obtain ⟨p, x, h1, h2⟩ := e1_collapses_a2 φ σ q hprof hroot
   exact ⟨σ, q, p, x, h1, h2⟩
 
