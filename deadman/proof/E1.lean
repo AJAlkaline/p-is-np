@@ -317,26 +317,34 @@ theorem e1_reach : ∀ (n : Nat) (φ : (Fin n → Bool) → Bool) (σ : Nat → 
   intro n φ σ hroot
   exact e1_collapses_a2 φ σ n (flat_weak n φ σ) hroot
 
-/-- **E1, the strong (polylog) form** -- the exact open conjecture: every
-verifier admits an elimination order and a *polylogarithmic* fatness bound.
-(The unconstrained-`q` version is trivial by `flat_weak`; polylogarithmic
-fatness is the "invisible flat direction" of WHATS-PROVEN.md.  The bridge to
-the schedule-width reading -- `E1Hypothesis` in `Consolidation.lean` -- is
-stated in prose and remains open: neither form implies the other for general
-verifiers, and the P = NP chain runs through the width form via the
-polylogarithmic cost theorems.) -/
+/-- **E1, the strong (polylog) form, with corrected quantifiers.**  For a
+*fixed* polylog exponent `k`, every verifier on `n ≥ 2` bits admits an
+elimination order and a bound `q ≤ k·log₂ n + k` with the flat profile.
+
+  (Defects found in the earlier wording: with `∃ k` *inside* the `∀ n`,
+  the choice `q := n` (allowed by `flat_weak`) and `k := n` makes the
+  statement a theorem; and at `n = 0` the existential `σ : Nat → Fin 0` is
+  empty, making it false there.  This definition puts `k` outside and
+  restricts to `2 ≤ n`.)
+
+  REMARK (counterexample to the universal form): for a verifier with a single
+  satisfying assignment, `liveCount = 1` at a live prefix forces `q ≥ n`, so
+  no fixed `k` can work for all `n`.  Hence the flat-direction reading cannot
+  be universal; the schedule-width reading (`E1Hypothesis`,
+  `Consolidation.lean`) is the statement that remains.) -/
 def E1Statement : Prop :=
-  ∀ (n : Nat) (φ : (Fin n → Bool) → Bool),
+  ∃ k : Nat, ∀ n : Nat, 2 ≤ n → ∀ φ : (Fin n → Bool) → Bool,
     ∃ (σ : Nat → Fin n) (q : Nat),
-      (∃ k : Nat, q ≤ k * Nat.log2 n + k) ∧ FlatProfile φ σ q
+      q ≤ k * Nat.log2 n + k ∧ FlatProfile φ σ q
 
 /-- Under the universal strong flat-direction statement, the collapse holds for
 every verifier: E1 is exactly "A2 collapses to A1 for all poly verifiers". -/
-theorem e1_universal_collapse (hE1 : E1Statement) (n : Nat)
+theorem e1_universal_collapse (hE1 : E1Statement) (n : Nat) (hn : 2 ≤ n)
     (φ : (Fin n → Bool) → Bool) (hroot : ∃ x : Fin n → Bool, φ x = true) :
     ∃ (σ : Nat → Fin n) (q : Nat) (p : Nat → Bool) (x : Fin n → Bool),
       φ x = true ∧ ConsistentB σ n p x = true := by
-  obtain ⟨σ, q, hq, hprof⟩ := hE1 n φ
+  obtain ⟨k, hk⟩ := hE1
+  obtain ⟨σ, q, hq, hprof⟩ := hk n hn φ
   obtain ⟨p, x, h1, h2⟩ := e1_collapses_a2 φ σ q hprof hroot
   exact ⟨σ, q, p, x, h1, h2⟩
 
