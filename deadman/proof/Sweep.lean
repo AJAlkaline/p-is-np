@@ -245,9 +245,86 @@ theorem sweep_sound (R : (Nat → Bool) → Bool) :
         rw [this]; exact hrestz q hq
       exact ⟨over x z dv, hEoff, hstepv, hrestv⟩
 
+/-! ## The sweep boundary: the state-width calculus
+
+  The state after a sweep step depends only on the *boundary* variables: the
+  supports of the factors seen so far, minus the dead variables.  This is the
+  quantity the "verifier forces polynomiality" reading of the claim is about:
+  a polynomial-size verifier circuit (together with the polynomial-size
+  circuits of the non-invertible functions it constrains) gives a stream; if
+  every boundary is polylogarithmically wide, `sweep_sound` + the table-cost
+  bound of `Consolidation.lean` run the decision in polynomial time. -/
+
+/-- `R` depends only on the variables of `S`. -/
+def DependsOn (R : (Nat → Bool) → Bool) (S : List Nat) : Prop :=
+  ∀ x y : Nat → Bool, (∀ v, v ∈ S → x v = y v) → R x = R y
+
+theorem dependsOn_of_subset {R : (Nat → Bool) → Bool} {S S' : List Nat}
+    (h : DependsOn R S) (hsub : ∀ v, v ∈ S → v ∈ S') : DependsOn R S' :=
+  fun x y hxy => h x y (fun v hv => hxy v (hsub v hv))
+
+theorem dependsOn_elim {R : (Nat → Bool) → Bool} {S : List Nat} (v : Nat)
+    (h : DependsOn R S) :
+    DependsOn (elim R v) (S.filter (fun u => decide (u ≠ v))) := by
+  intro x y hxy
+  have hbody : ∀ b : Bool, R (upd x v b) = R (upd y v b) := by
+    intro b
+    apply h
+    intro w hw
+    by_cases hwv : w = v
+    · subst hwv; simp [upd]
+    · have hwm : w ∈ S.filter (fun u => decide (u ≠ v)) := by
+        simp [hw, hwv]
+      have := hxy w hwm
+      simp [upd, hwv]
+      exact this
+  simp [elim, hbody]
+
+theorem dependsOn_elimList (R : (Nat → Bool) → Bool) :
+    ∀ (L : List Nat) (S : List Nat), DependsOn R S →
+      DependsOn (elimList R L) (S.filter (fun u => decide (u ∉ L))) := by
+  intro L
+  induction L generalizing R with
+  | nil =>
+    intro S h
+    have hfilt : S.filter (fun u => decide (u ∉ ([] : List Nat))) = S := by
+      apply List.filter_eq_self.mpr
+      intro u _; simp
+    rw [hfilt]
+    exact h
+  | cons v vs ih =>
+    intro S h
+    have h1 : DependsOn (elim R v) (S.filter (fun u => decide (u ≠ v))) :=
+      dependsOn_elim v h
+    have h2 := ih (elim R v) (S.filter (fun u => decide (u ≠ v))) h1
+    apply dependsOn_of_subset h2
+    intro u hu
+    simp only [List.mem_filter] at hu ⊢
+    obtain ⟨⟨huS, huv⟩, huvs⟩ := hu
+    refine ⟨huS, ?_⟩
+    apply decide_eq_true
+    intro hm
+    rcases List.mem_cons.mp hm with h | h
+    · exact (of_decide_eq_true huv) h
+    · exact (of_decide_eq_true huvs) h
+
+theorem dependsOn_step {R F : (Nat → Bool) → Bool} {S T : List Nat} {dv : List Nat}
+    (hR : DependsOn R S) (hF : DependsOn F T) :
+    DependsOn (step R F dv) ((S ++ T).filter (fun u => decide (u ∉ dv))) := by
+  have hRF : DependsOn (fun x => R x && F x) (S ++ T) := by
+    intro x y hxy
+    have h1 : R x = R y := hR x y (fun v hv => hxy v (by simp [hv]))
+    have h2 : F x = F y := hF x y (fun v hv => hxy v (by simp [hv]))
+    show (R x && F x) = (R y && F y)
+    rw [h1, h2]
+  exact dependsOn_elimList (fun x => R x && F x) dv (S ++ T) hRF
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
 #print axioms sweep_sound
+#print axioms dependsOn_elim
+#print axioms dependsOn_elimList
+#print axioms dependsOn_step
 
 end SweepLab
