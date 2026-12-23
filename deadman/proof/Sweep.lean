@@ -440,6 +440,76 @@ theorem collapse_single_var {F : (Nat → Bool) → Bool} {v : Nat}
     subst hp
     exact ⟨[v], by simp, hF⟩
 
+/-- If `F` depends only on the variables of `S`, eliminating all of `S`
+makes the state constant. -/
+theorem elimList_const_of_dependsOn {F : (Nat → Bool) → Bool} {S : List Nat}
+    (h : DependsOn F S) : ∀ x y : Nat → Bool, elimList F S x = elimList F S y := by
+  intro x y
+  have key : (∃ z : Nat → Bool, agreeOff S x z ∧ F z = true) ↔
+             (∃ z : Nat → Bool, agreeOff S y z ∧ F z = true) := by
+    constructor
+    · rintro ⟨z, hz, hFz⟩
+      refine ⟨over z y S, ?_, ?_⟩
+      · intro w hw
+        simp [over, hw]
+      · have hgz : ∀ v, v ∈ S → z v = over z y S v := by
+          intro v hv; simp [over, hv]
+        have hFe : F z = F (over z y S) := h z (over z y S) hgz
+        rw [← hFe]; exact hFz
+    · rintro ⟨z, hz, hFz⟩
+      refine ⟨over z x S, ?_, ?_⟩
+      · intro w hw
+        simp [over, hw]
+      · have hgz : ∀ v, v ∈ S → z v = over z x S v := by
+          intro v hv; simp [over, hv]
+        have hFe : F z = F (over z x S) := h z (over z x S) hgz
+        rw [← hFe]; exact hFz
+  cases h1 : elimList F S x <;> cases h2 : elimList F S y
+  · rfl
+  · exfalso
+    have hy : ∃ z : Nat → Bool, agreeOff S y z ∧ F z = true :=
+      (elimList_spec F S y).mp h2
+    have hx : ∃ z : Nat → Bool, agreeOff S x z ∧ F z = true := key.mpr hy
+    have : elimList F S x = true := (elimList_spec F S x).mpr hx
+    rw [this] at h1
+    exact Bool.noConfusion h1
+  · exfalso
+    have hx : ∃ z : Nat → Bool, agreeOff S x z ∧ F z = true :=
+      (elimList_spec F S x).mp h1
+    have hy : ∃ z : Nat → Bool, agreeOff S y z ∧ F z = true := key.mp hx
+    have : elimList F S y = true := (elimList_spec F S y).mpr hy
+    rw [this] at h2
+    exact Bool.noConfusion h2
+  · rfl
+
+/-- A factor whose support has size ≤ q collapses to width ≤ q. -/
+theorem collapse_factor {F : (Nat → Bool) → Bool} {S : List Nat}
+    (hF : DependsOn F S) :
+    Collapse [(F, S)] [(F, S)] S.length := by
+  refine ⟨fun _ => rfl, ?_, ?_⟩
+  · intro pre post hpre
+    cases pre with
+    | nil => exact ⟨[], by simp, fun x y _ => rfl⟩
+    | cons p rest =>
+      simp only [List.cons_append] at hpre
+      injection hpre with hp hrest
+      have hp2 : p = (F, S) := hp.symm
+      have hr2 : rest = [] := (List.append_eq_nil_iff.mp hrest.symm).1
+      subst hp2
+      subst hr2
+      refine ⟨[], by simp, ?_⟩
+      intro x y _
+      have hstep : sweep (fun _ => true) [(F, S)] = elimList (fun z => true && F z) S := by
+        simp [sweep, step]
+      rw [hstep]
+      have hFeq : (fun z => true && F z) = F := by funext z; simp
+      rw [hFeq]
+      exact elimList_const_of_dependsOn hF x y
+  · intro p hp
+    simp only [List.mem_singleton] at hp
+    subst hp
+    exact ⟨S, Nat.le_refl _, hF⟩
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
@@ -452,5 +522,7 @@ theorem collapse_single_var {F : (Nat → Bool) → Bool} {v : Nat}
 #print axioms collapse_sat
 #print axioms collapse_trans
 #print axioms collapse_single_var
+#print axioms elimList_const_of_dependsOn
+#print axioms collapse_factor
 
 end SweepLab
