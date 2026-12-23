@@ -391,6 +391,10 @@ theorem streamEquiv_sat {S T : List (((Nat → Bool) → Bool) × List Nat)}
 structure Collapse (S T : List (((Nat → Bool) → Bool) × List Nat)) (q : Nat) : Prop where
   equiv : StreamEquiv S T
   width : SweepWidthLe (fun _ => true) T q
+  /-- the target's factors are small: each depends on at most `q` variables
+  (a truth table of at most `2^q` bits).  Without this, any stream would
+  "collapse" to the single factor `sweep true S` with width 0. -/
+  small : ∀ p ∈ T, ∃ U : List Nat, U.length ≤ q ∧ DependsOn p.1 U
 
 theorem collapse_sat {S T : List (((Nat → Bool) → Bool) × List Nat)} {q : Nat}
     (h : Collapse S T q) : SatStream S ↔ SatStream T :=
@@ -400,6 +404,7 @@ theorem collapse_trans {S T U : List (((Nat → Bool) → Bool) × List Nat)} {q
     (h1 : Collapse S T q) (h2 : Collapse T U q) : Collapse S U q where
   equiv := streamEquiv_trans h1.equiv h2.equiv
   width := h2.width
+  small := h2.small
 
 #print axioms upd
 #print axioms elim_spec
