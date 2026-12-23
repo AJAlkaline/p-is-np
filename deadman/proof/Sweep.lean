@@ -343,6 +343,64 @@ def SweepWidthLe (R : (Nat → Bool) → Bool)
   projection collapse to 8 bits (2^8 classes), where `d` is recovered
   exactly. -/
 
+/-! ## Collapse: sound width-reducing rewrites of streams
+
+  A `Collapse S T q` is a sound rewrite from stream `S` to a stream `T` of
+  sweep width ≤ `q` (same state function).  The collapse moves of the lab
+  (deterministic carry -> two-sided -> affine -> projection -> Euclid) are
+  instances; composition is `collapse_trans`.  The universality conjecture is
+  that every polynomial verifier's stream collapses to `q = polylog`. -/
+
+/-- Satisfiability of a stream (from the constant-true state). -/
+def SatStream (steps : List (((Nat → Bool) → Bool) × List Nat)) : Prop :=
+  ∃ x : Nat → Bool, sweep (fun _ => true) steps x = true
+
+theorem satStream_iff {steps : List (((Nat → Bool) → Bool) × List Nat)}
+    (hinv : SweepInv steps) :
+    SatStream steps ↔ ∃ y : Nat → Bool, ∀ p ∈ steps, p.1 y = true := by
+  unfold SatStream
+  constructor
+  · rintro ⟨x, hx⟩
+    obtain ⟨y, _, _, hall⟩ := (sweep_sound (fun _ => true) steps x hinv).mp hx
+    exact ⟨y, hall⟩
+  · rintro ⟨y, hall⟩
+    refine ⟨y, ?_⟩
+    exact (sweep_sound (fun _ => true) steps y hinv).mpr
+      ⟨y, fun v _ => rfl, rfl, hall⟩
+
+/-- Two streams are equivalent: identical sweeps from the constant-true start. -/
+def StreamEquiv (S T : List (((Nat → Bool) → Bool) × List Nat)) : Prop :=
+  ∀ x : Nat → Bool, sweep (fun _ => true) S x = sweep (fun _ => true) T x
+
+theorem streamEquiv_refl (S : List (((Nat → Bool) → Bool) × List Nat)) :
+    StreamEquiv S S := fun _ => rfl
+
+theorem streamEquiv_trans {S T U : List (((Nat → Bool) → Bool) × List Nat)}
+    (h1 : StreamEquiv S T) (h2 : StreamEquiv T U) : StreamEquiv S U :=
+  fun x => (h1 x).trans (h2 x)
+
+/-- An equivalence is sound for satisfiability. -/
+theorem streamEquiv_sat {S T : List (((Nat → Bool) → Bool) × List Nat)}
+    (h : StreamEquiv S T) : SatStream S ↔ SatStream T := by
+  unfold SatStream
+  constructor
+  · rintro ⟨x, hx⟩; exact ⟨x, by rw [← h x]; exact hx⟩
+  · rintro ⟨x, hx⟩; exact ⟨x, by rw [h x]; exact hx⟩
+
+/-- A collapse: a sound rewrite of a stream to a stream of sweep width ≤ q. -/
+structure Collapse (S T : List (((Nat → Bool) → Bool) × List Nat)) (q : Nat) : Prop where
+  equiv : StreamEquiv S T
+  width : SweepWidthLe (fun _ => true) T q
+
+theorem collapse_sat {S T : List (((Nat → Bool) → Bool) × List Nat)} {q : Nat}
+    (h : Collapse S T q) : SatStream S ↔ SatStream T :=
+  streamEquiv_sat h.equiv
+
+theorem collapse_trans {S T U : List (((Nat → Bool) → Bool) × List Nat)} {q : Nat}
+    (h1 : Collapse S T q) (h2 : Collapse T U q) : Collapse S U q where
+  equiv := streamEquiv_trans h1.equiv h2.equiv
+  width := h2.width
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
@@ -351,5 +409,8 @@ def SweepWidthLe (R : (Nat → Bool) → Bool)
 #print axioms dependsOn_elimList
 #print axioms dependsOn_step
 #print axioms SweepWidthLe
+#print axioms satStream_iff
+#print axioms collapse_sat
+#print axioms collapse_trans
 
 end SweepLab
