@@ -628,6 +628,136 @@ theorem two_pow_le_poly {q n k : Nat} (hn : 1 ≤ n)
 
 #print axioms two_pow_le_poly
 
+/-! ## Branching: a stream is the OR of its two conditioned branches
+
+  `cond v b` is the factor `x v = b`.  Branching on `v` splits any stream into
+  the two conditioned streams `(cond v b, []) :: S`, and the sweep of `S` is
+  the pointwise OR of the two branch sweeps (`sweep_branch`).  Two `Collapse`
+  certificates for the two branches combine into one `Collapse` of `S` at the
+  single factor `x ↦ sweep T₀ x || sweep T₁ x` and width `2q`
+  (`collapse_branch`).  A depth-d decimation tree therefore collapses `S` at
+  width `2^d · q` — the formal counterpart of the measured
+  `depth ~ log₂(free)` ↔ linear width trade-off. -/
+
+/-- The conditioning factor `x v = b`. -/
+def cond (v : Nat) (b : Bool) : (Nat → Bool) → Bool := fun x => x v == b
+
+theorem elim_or (A B : (Nat → Bool) → Bool) (v : Nat) :
+    elim (fun y => A y || B y) v = fun x => elim A v x || elim B v x := by
+  funext x
+  simp only [elim]
+  cases A (upd x v false) <;> cases A (upd x v true) <;>
+    cases B (upd x v false) <;> cases B (upd x v true) <;> simp
+
+theorem elimList_or (A B : (Nat → Bool) → Bool) :
+    ∀ (L : List Nat) (x : Nat → Bool),
+      elimList (fun y => A y || B y) L x = (elimList A L x || elimList B L x) := by
+  intro L
+  induction L generalizing A B with
+  | nil => intro x; rfl
+  | cons v vs ih =>
+      intro x
+      show elimList (elim (fun y => A y || B y) v) vs x = _
+      rw [elim_or A B v]
+      exact ih _ _ x
+
+theorem sweep_or (A B : (Nat → Bool) → Bool) :
+    ∀ (S : List (((Nat → Bool) → Bool) × List Nat)) (x : Nat → Bool),
+      sweep (fun y => A y || B y) S x = (sweep A S x || sweep B S x) := by
+  intro S
+  induction S generalizing A B with
+  | nil => intro x; rfl
+  | cons p rest ih =>
+      intro x
+      obtain ⟨F, dv⟩ := p
+      show sweep (step (fun y => A y || B y) F dv) rest x =
+        (sweep (step A F dv) rest x || sweep (step B F dv) rest x)
+      have hstep : step (fun y => A y || B y) F dv =
+          fun x => step A F dv x || step B F dv x := by
+        funext x
+        simp only [step]
+        have h : (fun y => (A y || B y) && F y) =
+            fun y => (A y && F y) || (B y && F y) := by
+          funext y; cases A y <;> cases B y <;> cases F y <;> rfl
+        rw [h, elimList_or (fun y => A y && F y) (fun y => B y && F y) dv x]
+      rw [hstep]
+      exact ih _ _ x
+
+theorem sweep_branch (S : List (((Nat → Bool) → Bool) × List Nat)) (v : Nat)
+    (x : Nat → Bool) :
+    sweep (fun _ => true) S x =
+      (sweep (cond v false) S x || sweep (cond v true) S x) := by
+  have h : (fun y : Nat → Bool => cond v false y || cond v true y) = fun _ => true := by
+    funext y
+    unfold cond
+    cases y v <;> rfl
+  rw [← h]
+  exact sweep_or (cond v false) (cond v true) S x
+
+theorem dependsOn_or {f g : (Nat → Bool) → Bool} {S T : List Nat}
+    (hf : DependsOn f S) (hg : DependsOn g T) :
+    DependsOn (fun x => f x || g x) (S ++ T) := by
+  intro x y hxy
+  have h1 : f x = f y := hf x y (fun v hv => hxy v (by simp [hv]))
+  have h2 : g x = g y := hg x y (fun v hv => hxy v (by simp [hv]))
+  show (f x || g x) = (f y || g y)
+  rw [h1, h2]
+
+theorem collapse_branch {S T0 T1 : List (((Nat → Bool) → Bool) × List Nat)}
+    {q : Nat} {v : Nat}
+    (h0 : Collapse ((cond v false, []) :: S) T0 q)
+    (h1 : Collapse ((cond v true, []) :: S) T1 q) :
+    Collapse S [(fun x => sweep (fun _ => true) T0 x || sweep (fun _ => true) T1 x, [])] (2 * q) := by
+  have hF : ∀ x, sweep (fun _ => true)
+      [(fun x => sweep (fun _ => true) T0 x || sweep (fun _ => true) T1 x, [])] x
+      = (sweep (fun _ => true) T0 x || sweep (fun _ => true) T1 x) := by
+    intro x; simp [sweep, step, elimList]
+  have e0 : sweep (cond v false) S = sweep (fun _ => true) ((cond v false, []) :: S) := by
+    simp [sweep, step, elimList]
+  have e1 : sweep (cond v true) S = sweep (fun _ => true) ((cond v true, []) :: S) := by
+    simp [sweep, step, elimList]
+  have hD0 : ∃ S0 : List Nat, S0.length ≤ q ∧ DependsOn (sweep (fun _ => true) T0) S0 :=
+    h0.width T0 [] (by simp)
+  have hD1 : ∃ S1 : List Nat, S1.length ≤ q ∧ DependsOn (sweep (fun _ => true) T1) S1 :=
+    h1.width T1 [] (by simp)
+  obtain ⟨S0, hS0len, hS0⟩ := hD0
+  obtain ⟨S1, hS1len, hS1⟩ := hD1
+  refine ⟨?_, ?_, ?_⟩
+  · intro x
+    rw [sweep_branch S v x, e0, e1, h0.equiv x, h1.equiv x]
+    exact (hF x).symm
+  · intro pre post hpre
+    cases pre with
+    | nil => exact ⟨[], by simp, fun x y _ => rfl⟩
+    | cons p rest =>
+        simp only [List.cons_append] at hpre
+        injection hpre with hp hrest
+        have hp2 : p = (fun x => sweep (fun _ => true) T0 x || sweep (fun _ => true) T1 x, []) := hp.symm
+        have hr2 : rest = [] := (List.append_eq_nil_iff.mp hrest.symm).1
+        subst hp2
+        subst hr2
+        refine ⟨S0 ++ S1, ?_, ?_⟩
+        · simp only [List.length_append]
+          omega
+        · have hFeq : sweep (fun _ => true)
+              [(fun x => sweep (fun _ => true) T0 x || sweep (fun _ => true) T1 x, [])]
+              = fun x => sweep (fun _ => true) T0 x || sweep (fun _ => true) T1 x :=
+            funext fun x => hF x
+          rw [hFeq]
+          exact dependsOn_or hS0 hS1
+  · intro p hp
+    simp only [List.mem_singleton] at hp
+    subst hp
+    refine ⟨S0 ++ S1, ?_, dependsOn_or hS0 hS1⟩
+    simp only [List.length_append]
+    omega
+
+#print axioms sweep_branch
+#print axioms collapse_branch
+#print axioms dependsOn_or
+#print axioms elimList_or
+#print axioms sweep_or
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
