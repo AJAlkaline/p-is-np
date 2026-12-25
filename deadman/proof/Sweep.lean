@@ -1116,6 +1116,48 @@ theorem cutoff_width {h : (Nat → Bool) → (Nat → Bool)} {V K : List Nat}
 #print axioms cutoff_elim
 #print axioms cutoff_width
 
+/-! ## Live-variable boundary (gate streams — the natural 1723 boundary)
+
+  In a gate stream each step introduces its outputs in `T` and eliminates
+  them in `dv`.  Then every boundary element comes from some `T`
+  (`bndLast_subset`), and a variable that is never eliminated stays
+  (`mem_bndLast_of`).  This is the "natural boundary" of the lab read as a
+  live-wire count: 1723 for the RFC6979+ECDSA toy circuit in natural gate
+  order. -/
+
+theorem bndLast_subset {v : Nat} :
+    ∀ (steps : List SF) (S : List Nat),
+      v ∈ bndLast S steps → v ∈ S ∨ ∃ s ∈ steps, v ∈ s.T := by
+  intro steps
+  induction steps with
+  | nil => intro S h; exact Or.inl h
+  | cons s rest ih =>
+      intro S h
+      have h' : v ∈ bndLast ((S ++ s.T).filter (fun u => decide (u ∉ s.dv))) rest := h
+      rcases ih _ h' with hin | ⟨t, ht, hT⟩
+      · simp only [List.mem_filter] at hin
+        rcases List.mem_append.mp hin.1 with hS | hT'
+        · exact Or.inl hS
+        · exact Or.inr ⟨s, by simp, hT'⟩
+      · exact Or.inr ⟨t, by simp [ht], hT⟩
+
+theorem mem_bndLast_of {v : Nat} :
+    ∀ (steps : List SF) (S : List Nat),
+      v ∈ S → (∀ t ∈ steps, v ∉ t.dv) → v ∈ bndLast S steps := by
+  intro steps
+  induction steps with
+  | nil => intro S hS _; exact hS
+  | cons s rest ih =>
+      intro S hS hdv
+      have hndv : v ∉ s.dv := hdv s (by simp)
+      have hmem : v ∈ (S ++ s.T).filter (fun u => decide (u ∉ s.dv)) := by
+        simp only [List.mem_filter, List.mem_append]
+        exact ⟨Or.inl hS, by simp [hndv]⟩
+      exact ih _ hmem (fun t ht => hdv t (by simp [ht]))
+
+#print axioms bndLast_subset
+#print axioms mem_bndLast_of
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
