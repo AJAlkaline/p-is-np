@@ -912,6 +912,23 @@ theorem truncated_verifier_conjecture {G : (Nat → Bool) → Bool} {K D' : List
   · exact projection_polylog hn hVlen
   · exact affine_projection_collapse hV
 
+/-- The full (non-truncated) verifier instance also satisfies
+`SweepWidthConjecture`: the affine collapse gives width `|D| ≤ 256`, and
+`256 ≤ 13·log₂ n + 13` for every `n ≥ 2^20` (the circuit size 1.2·10⁶ is
+above this). -/
+theorem verifier_conjecture {G : (Nat → Bool) → Bool} {K D : List Nat} {n : Nat}
+    (hG : DependsOn G (K ++ D)) (hD : D.length ≤ 256) (hn : 1048576 ≤ n) :
+    SweepWidthConjecture n [(G, K)] := by
+  refine ⟨D.length, [(fun x => elimList G K x, [])], ?_, affine_collapse hG⟩
+  refine ⟨13, ?_⟩
+  have hlog : 20 ≤ Nat.log2 n := by
+    have h2 : 2 ^ 20 ≤ n := by
+      have h : 2 ^ 20 = 1048576 := by decide
+      rw [h]; exact hn
+    exact (Nat.le_log2 (by omega)).mpr h2
+  omega
+
+#print axioms verifier_conjecture
 #print axioms projection_collapse
 #print axioms affine_projection_collapse
 #print axioms projection_polylog
