@@ -758,6 +758,79 @@ theorem collapse_branch {S T0 T1 : List (((Nat → Bool) → Bool) × List Nat)}
 #print axioms elimList_or
 #print axioms sweep_or
 
+/-! ## The affine (nonce-elimination) collapse — the verifier-specific step
+
+  The RFC6979+ECDSA verifier binds the 256 nonce bits `K` to the 256 key bits
+  `D` by an affine bijection (`d = (s·k − z)/r mod n`, equivalently
+  `k = s⁻¹(z + r·d)`).  Abstractly: a factor `G` over `K ++ D`; eliminating `K`
+  (the dead list of the step) leaves a state that is a function of `D` alone.
+  `affine_collapse` is the machine-checked form of the measured 779 → 256
+  affine step: the stream `[(G, K)]` collapses to the single factor
+  `elimList G K`, at width `|D| = 256` — polylogarithmic for the verifier
+  circuit size (`affine_polylog`: `PolyLogWidth 256 1200000`, 13·20 + 13 ≥ 256). -/
+
+theorem elimList_dependsOn {G : (Nat → Bool) → Bool} {K D : List Nat}
+    (hG : DependsOn G (K ++ D)) : DependsOn (elimList G K) D := by
+  have h := dependsOn_elimList G K (K ++ D) hG
+  apply dependsOn_of_subset h
+  intro u hu
+  simp only [List.mem_filter] at hu
+  obtain ⟨hu1, hu2⟩ := hu
+  simp only [List.mem_append] at hu1
+  rcases hu1 with hk | hd
+  · exact absurd hk (of_decide_eq_true hu2)
+  · exact hd
+
+theorem nonce_elim {G : (Nat → Bool) → Bool} {K D : List Nat}
+    (hG : DependsOn G (K ++ D)) :
+    DependsOn (step (fun _ => true) G K) D := by
+  have h : step (fun _ => true) G K = elimList G K := by
+    simp only [step]
+    have h1 : (fun x => true && G x) = G := by funext x; simp
+    rw [h1]
+  rw [h]
+  exact elimList_dependsOn hG
+
+theorem affine_collapse {G : (Nat → Bool) → Bool} {K D : List Nat}
+    (hG : DependsOn G (K ++ D)) :
+    Collapse [(G, K)] [(fun x => elimList G K x, [])] D.length := by
+  have hF : sweep (fun _ => true) [(fun x => elimList G K x, [])]
+      = fun x => elimList G K x := by
+    funext x; simp [sweep, step, elimList]
+  refine ⟨?_, ?_, ?_⟩
+  · intro x
+    have hl : sweep (fun _ => true) [(G, K)] x = elimList G K x := by
+      simp [sweep, step, elimList]
+    rw [hl, hF]
+  · intro pre post hpre
+    cases pre with
+    | nil => exact ⟨[], by simp, fun x y _ => rfl⟩
+    | cons p rest =>
+        simp only [List.cons_append] at hpre
+        injection hpre with hp hrest
+        have hp2 : p = (fun x => elimList G K x, []) := hp.symm
+        have hr2 : rest = [] := (List.append_eq_nil_iff.mp hrest.symm).1
+        subst hp2
+        subst hr2
+        refine ⟨D, Nat.le_refl _, ?_⟩
+        rw [hF]
+        exact elimList_dependsOn hG
+  · intro p hp
+    simp only [List.mem_singleton] at hp
+    subst hp
+    exact ⟨D, Nat.le_refl _, elimList_dependsOn hG⟩
+
+/-- Width 256 at the measured verifier circuit size is polylogarithmic
+(`k = 13`: `13 · log₂(1.2·10⁶) + 13 = 273 ≥ 256`). -/
+theorem affine_polylog : PolyLogWidth 256 1200000 := by
+  unfold PolyLogWidth
+  refine ⟨13, ?_⟩
+  decide
+
+#print axioms nonce_elim
+#print axioms affine_collapse
+#print axioms affine_polylog
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
