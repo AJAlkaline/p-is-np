@@ -827,6 +827,95 @@ theorem affine_polylog : PolyLogWidth 256 1200000 := by
   refine ⟨13, ?_⟩
   decide
 
+/-! ## Projection (read-truncation) — the last verifier-specific step
+
+  After the affine collapse the state is a function of the 256 key bits `D`.
+  With the hash read-truncated to r ≤ 8 rounds only 8 key bits are visible
+  (B7: byte 31), so the state depends on a sublist `D'` of `D` with
+  `|D'| ≤ 8`.  `projection_collapse` turns that into a width-|D'| Collapse;
+  `affine_projection_collapse` fuses it with the nonce elimination, and
+  `truncated_verifier_conjecture` closes `SweepWidthConjecture` for the
+  read-truncated instance (any n ≥ 2). -/
+
+/-- Read-truncation: a single factor that depends only on `D'` collapses at
+width `|D'|`. -/
+theorem projection_collapse {F : (Nat → Bool) → Bool} {D' : List Nat}
+    (hV : DependsOn F D') :
+    Collapse [(F, [])] [(F, [])] D'.length := by
+  have hF : sweep (fun _ => true) [(F, [])] = F := by
+    funext x; simp [sweep, step, elimList]
+  refine ⟨?_, ?_, ?_⟩
+  · intro x; rw [hF]
+  · intro pre post hpre
+    cases pre with
+    | nil => exact ⟨[], by simp, fun x y _ => rfl⟩
+    | cons p rest =>
+        simp only [List.cons_append] at hpre
+        injection hpre with hp hrest
+        have hp2 : p = (F, []) := hp.symm
+        have hr2 : rest = [] := (List.append_eq_nil_iff.mp hrest.symm).1
+        subst hp2
+        subst hr2
+        exact ⟨D', Nat.le_refl _, by rw [hF]; exact hV⟩
+  · intro p hp
+    simp only [List.mem_singleton] at hp
+    subst hp
+    exact ⟨D', Nat.le_refl _, hV⟩
+
+/-- Nonce elimination + read-truncation fused: the width is `|D'|` (≤ 8). -/
+theorem affine_projection_collapse {G : (Nat → Bool) → Bool} {K D' : List Nat}
+    (hV : DependsOn (elimList G K) D') :
+    Collapse [(G, K)] [(fun x => elimList G K x, [])] D'.length := by
+  have hF : sweep (fun _ => true) [(fun x => elimList G K x, [])]
+      = fun x => elimList G K x := by
+    funext x; simp [sweep, step, elimList]
+  refine ⟨?_, ?_, ?_⟩
+  · intro x
+    have hl : sweep (fun _ => true) [(G, K)] x = elimList G K x := by
+      simp [sweep, step, elimList]
+    rw [hl, hF]
+  · intro pre post hpre
+    cases pre with
+    | nil => exact ⟨[], by simp, fun x y _ => rfl⟩
+    | cons p rest =>
+        simp only [List.cons_append] at hpre
+        injection hpre with hp hrest
+        have hp2 : p = (fun x => elimList G K x, []) := hp.symm
+        have hr2 : rest = [] := (List.append_eq_nil_iff.mp hrest.symm).1
+        subst hp2
+        subst hr2
+        refine ⟨D', Nat.le_refl _, ?_⟩
+        rw [hF]
+        exact hV
+  · intro p hp
+    simp only [List.mem_singleton] at hp
+    subst hp
+    exact ⟨D', Nat.le_refl _, hV⟩
+
+/-- Width ≤ 8 is polylogarithmic for every n ≥ 2 (`k = 4`). -/
+theorem projection_polylog {q n : Nat} (hn : 2 ≤ n) (hq : q ≤ 8) :
+    PolyLogWidth q n := by
+  refine ⟨4, ?_⟩
+  have hlog : 1 ≤ Nat.log2 n := by
+    have h2 : 2 ^ 1 ≤ n := by simpa using hn
+    exact (Nat.le_log2 (by omega)).mpr h2
+  omega
+
+/-- **`SweepWidthConjecture` for the read-truncated verifier instance**:
+nonce elimination (affine, K → D) + read-truncation (D → D', |D'| ≤ 8)
+give a polylog-width Collapse of the stream. -/
+theorem truncated_verifier_conjecture {G : (Nat → Bool) → Bool} {K D' : List Nat}
+    {n : Nat} (hn : 2 ≤ n)
+    (hV : DependsOn (elimList G K) D') (hVlen : D'.length ≤ 8) :
+    SweepWidthConjecture n [(G, K)] := by
+  refine ⟨D'.length, [(fun x => elimList G K x, [])], ?_, ?_⟩
+  · exact projection_polylog hn hVlen
+  · exact affine_projection_collapse hV
+
+#print axioms projection_collapse
+#print axioms affine_projection_collapse
+#print axioms projection_polylog
+#print axioms truncated_verifier_conjecture
 #print axioms nonce_elim
 #print axioms affine_collapse
 #print axioms affine_polylog
