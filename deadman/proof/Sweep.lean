@@ -1060,6 +1060,62 @@ theorem carry_chain_sweepWidthLe {U : List Nat} {k : Nat → List Nat} {h : Nat}
 #print axioms chainOK_bnd
 #print axioms carry_chain_sweepWidthLe
 
+/-! ## Read cutoff (B7) — the hypothesis `hV` of `truncated_verifier_conjecture`
+
+  Round truncation: the r-round hash `h` reads only a subset `V` of the
+  variables (`|V| = 8` for r ≤ 8, byte 31).  `Cutoff h V` states that;
+  `cutoff_dependsOn` transfers it to any factor `x ↦ F (h x)`, and
+  `cutoff_elim` says the dependence survives ∃-elimination of other
+  variables (the form `hV : DependsOn (elimList G K) D'` of the truncated
+  verifier conjecture): only the non-eliminated part of `V` remains. -/
+
+/-- The hash `h` reads only the variables of `V`. -/
+def Cutoff (h : (Nat → Bool) → (Nat → Bool)) (V : List Nat) : Prop :=
+  ∀ x y : Nat → Bool, (∀ v ∈ V, x v = y v) → h x = h y
+
+theorem cutoff_dependsOn {h : (Nat → Bool) → (Nat → Bool)} {V : List Nat}
+    (hh : Cutoff h V) (F : (Nat → Bool) → Bool) :
+    DependsOn (fun x => F (h x)) V := by
+  intro x y hxy
+  show F (h x) = F (h y)
+  rw [hh x y hxy]
+
+theorem cutoff_elim {h : (Nat → Bool) → (Nat → Bool)} {V K : List Nat}
+    (hh : Cutoff h V) (F : (Nat → Bool) → Bool) :
+    DependsOn (elimList (fun x => F (h x)) K) V := by
+  have h1 : DependsOn (fun x => F (h x)) V := cutoff_dependsOn hh F
+  have h2 := dependsOn_elimList (fun x => F (h x)) K V h1
+  apply dependsOn_of_subset h2
+  intro u hu
+  simp only [List.mem_filter] at hu
+  exact hu.1
+
+/-- Read cutoff + elimination = width `|V|` (the hypothesis `hV` of
+`truncated_verifier_conjecture`, with `V = D'`). -/
+theorem cutoff_width {h : (Nat → Bool) → (Nat → Bool)} {V K : List Nat}
+    (hh : Cutoff h V) (F : (Nat → Bool) → Bool) :
+    SweepWidthLe (fun _ => true) [(fun x => elimList (fun y => F (h y)) K x, [])] V.length := by
+  intro pre post hpre
+  cases pre with
+  | nil => exact ⟨[], by simp, fun x y _ => rfl⟩
+  | cons p rest =>
+      simp only [List.cons_append] at hpre
+      injection hpre with hp hrest
+      have hp2 : p = (fun x => elimList (fun y => F (h y)) K x, []) := hp.symm
+      have hr2 : rest = [] := (List.append_eq_nil_iff.mp hrest.symm).1
+      subst hp2
+      subst hr2
+      refine ⟨V, Nat.le_refl _, ?_⟩
+      have hF' : sweep (fun _ => true) [(fun x => elimList (fun y => F (h y)) K x, [])]
+          = fun x => elimList (fun y => F (h y)) K x := by
+        funext x; simp [sweep, step, elimList]
+      rw [hF']
+      exact cutoff_elim hh F
+
+#print axioms cutoff_dependsOn
+#print axioms cutoff_elim
+#print axioms cutoff_width
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
