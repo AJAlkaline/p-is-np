@@ -937,6 +937,129 @@ theorem verifier_conjecture {G : (Nat → Bool) → Bool} {K D : List Nat} {n : 
 #print axioms affine_collapse
 #print axioms affine_polylog
 
+/-! ## Column-add / carry-chain sweep (the popcount tail)
+
+  An arithmetic tail of the verifier is a chain of bit-columns: a shared set
+  `U` of unknowns (770 = k ‖ d ‖ q bits in the measured instance), carry sets
+  `k j` (`|k j| ≤ h`) between columns; column `j` has a factor `colF` reading
+  the unknowns, the in-carry and the out-carry, and its dead list consumes the
+  in-carry.  `carry_chain_sweepWidthLe` proves the sweep width is ≤ |U| + h —
+  the machine-checked form of the measured 779 = 770 + 9 boundary of the
+  popcount tail. -/
+
+/-- Value of a list of bit-variables, least significant first. -/
+def bitsVal (x : Nat → Bool) : List Nat → Nat
+  | [] => 0
+  | v :: vs => (if x v then 1 else 0) + 2 * bitsVal x vs
+
+theorem bitsVal_agree {x y : Nat → Bool} :
+    ∀ (L : List Nat), (∀ v ∈ L, x v = y v) → bitsVal x L = bitsVal y L
+  | [], _ => rfl
+  | v :: vs, h => by
+      show (if x v then 1 else 0) + 2 * bitsVal x vs = (if y v then 1 else 0) + 2 * bitsVal y vs
+      rw [h v (by simp)]
+      have h2 : bitsVal x vs = bitsVal y vs :=
+        bitsVal_agree vs (fun u hu => h u (by simp [hu]))
+      rw [h2]
+
+/-- One column of a bit-column addition: unknowns `Y`, carry-in `Cin`,
+carry-out `Cout`, result bit variable `r`. -/
+def colF (Y Cin Cout : List Nat) (r : Nat) : (Nat → Bool) → Bool :=
+  fun x => decide (bitsVal x Y + bitsVal x Cin = (if x r then 1 else 0) + 2 * bitsVal x Cout)
+
+theorem colF_dependsOn (Y Cin Cout : List Nat) (r : Nat) :
+    DependsOn (colF Y Cin Cout r) (Y ++ Cin ++ Cout ++ [r]) := by
+  intro x y h
+  have hY : bitsVal x Y = bitsVal y Y := bitsVal_agree Y (fun v hv => h v (by simp [hv]))
+  have hi : bitsVal x Cin = bitsVal y Cin := bitsVal_agree Cin (fun v hv => h v (by simp [hv]))
+  have ho : bitsVal x Cout = bitsVal y Cout := bitsVal_agree Cout (fun v hv => h v (by simp [hv]))
+  have hr : x r = y r := h r (by simp)
+  show decide (bitsVal x Y + bitsVal x Cin = (if x r then 1 else 0) + 2 * bitsVal x Cout)
+      = decide (bitsVal y Y + bitsVal y Cin = (if y r then 1 else 0) + 2 * bitsVal y Cout)
+  rw [hY, hi, ho, hr]
+
+/-- Carry-chain invariant: column `j` consumes in-carry `k j` and produces
+`k (j+1)`; every support lies in `U ∪ carry`. -/
+def chainOK (U : List Nat) (k : Nat → List Nat) : List SF → Nat → Prop
+  | [], _ => True
+  | s :: ss, j =>
+      (∀ v ∈ s.T, v ∈ U ++ k j ++ k (j + 1)) ∧
+      (∀ v ∈ k j, v ∈ s.dv) ∧
+      chainOK U k ss (j + 1)
+
+theorem chainOK_prefix {U : List Nat} {k : Nat → List Nat} :
+    ∀ (s1 s2 : List SF) (j : Nat),
+      chainOK U k (s1 ++ s2) j → chainOK U k s1 j := by
+  intro s1
+  induction s1 with
+  | nil => intro s2 j _; exact trivial
+  | cons s t ih =>
+      intro s2 j h
+      simp only [List.cons_append, chainOK] at h
+      exact ⟨h.1, h.2.1, ih s2 (j + 1) h.2.2⟩
+
+theorem chainOK_bnd {U : List Nat} {k : Nat → List Nat} :
+    ∀ (steps : List SF) (j : Nat) (B : List Nat),
+      chainOK U k steps j →
+      (∀ v ∈ B, v ∈ U ++ k j) →
+      ∀ v ∈ bndLast B steps, v ∈ U ++ k (j + steps.length) := by
+  intro steps
+  induction steps with
+  | nil =>
+      intro j B _ hB v hv
+      exact hB v hv
+  | cons s ss ih =>
+      intro j B hc hB v hv
+      simp only [chainOK] at hc
+      obtain ⟨hT, hdv, hrest⟩ := hc
+      rw [bndLast] at hv
+      have hB' : ∀ v ∈ (B ++ s.T).filter (fun u => decide (u ∉ s.dv)), v ∈ U ++ k (j + 1) := by
+        intro w hw
+        simp only [List.mem_filter] at hw
+        obtain ⟨hmem, hndv⟩ := hw
+        have hndv' : w ∉ s.dv := of_decide_eq_true hndv
+        have hmem' : w ∈ B ∨ w ∈ s.T := by simpa using hmem
+        rcases hmem' with hb | ht
+        · have h1 : w ∈ U ++ k j := hB w hb
+          rcases List.mem_append.mp h1 with hu | hk'
+          · exact List.mem_append.mpr (Or.inl hu)
+          · exact absurd (hdv w hk') hndv'
+        · have h1 : w ∈ U ++ k j ++ k (j + 1) := hT w ht
+          rcases List.mem_append.mp h1 with h2 | hk2
+          · rcases List.mem_append.mp h2 with hu | hk'
+            · exact List.mem_append.mpr (Or.inl hu)
+            · exact absurd (hdv w hk') hndv'
+          · exact List.mem_append.mpr (Or.inr hk2)
+      have hstep := ih (j + 1) ((B ++ s.T).filter (fun u => decide (u ∉ s.dv))) hrest hB' v hv
+      simpa [List.length_cons, Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using hstep
+
+theorem carry_chain_sweepWidthLe {U : List Nat} {k : Nat → List Nat} {h : Nat}
+    (steps : List SF)
+    (hchain : chainOK U k steps 0)
+    (hk : ∀ j, (k j).length ≤ h)
+    (hsup : ∀ s ∈ steps, DependsOn s.f s.T) :
+    SweepWidthLe (fun _ => true) (toStream steps) (U.length + h) := by
+  intro pre post hpre
+  obtain ⟨s1, s2, hsplit, hpre'⟩ := exists_prefix_of_toStream steps pre post hpre
+  have hc1 : chainOK U k s1 0 := by
+    rw [hsplit] at hchain
+    exact chainOK_prefix s1 s2 0 hchain
+  have hb : ∀ v ∈ bndLast [] s1, v ∈ U ++ k (0 + s1.length) :=
+    chainOK_bnd s1 0 [] hc1 (by simp)
+  refine ⟨U ++ k (0 + s1.length), ?_, ?_⟩
+  · simp only [List.length_append]
+    have := hk (0 + s1.length)
+    omega
+  · rw [← hpre', sweep_toStream]
+    have hd := sweepA_dependsOn (fun _ => true) s1 [] (fun _ _ _ => rfl)
+      (fun s hs => hsup s (by rw [hsplit]; exact List.mem_append.mpr (Or.inl hs)))
+    exact dependsOn_of_subset hd hb
+
+#print axioms colF_dependsOn
+#print axioms chainOK_prefix
+#print axioms chainOK_bnd
+#print axioms carry_chain_sweepWidthLe
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
