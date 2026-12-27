@@ -2,8 +2,9 @@
 
 Last updated after the chain: branch calculus -> affine/nonce elimination ->
 projection/read-truncation -> column-add/carry-chain -> read-cutoff ->
-live-variable boundary.  Branch state: `rig/consolidation` = c4caf58,
-`main` = 892acf6 (pushed).
+live-variable boundary -> bridge to the cost layer -> gate-level reorder.
+Branch state: `rig/consolidation` = f670540 (this handoff update is a later
+commit on the same branch), `main` = synced after f670540 (pushed).
 
 ## 0. Repo, tooling, workflow
 
@@ -74,6 +75,21 @@ corrected `E1Statement`, `e1_universal_collapse`).
   `carry_chain_sweepWidthLe` (width <= `|U| + h`).
 - read cutoff: `Cutoff h V`, `cutoff_dependsOn`, `cutoff_elim`,
   `cutoff_width`.
+- bridge to the cost layer (3.1, machine-checked): `projectCost`, `scheduleCost`,
+  `WidthBounded`, `PolyLogSchedules` (restated in SweepLab so the file compiles
+  with `import Init` only); `prefixWidths` (per-prefix boundary widths from a
+  `SweepWidthLe` certificate by classical choice), `prefixWidths_bounded`,
+  `prefixWidths_length`, `prefixWidths_cost_le`, `projectCost_polylog_bound`,
+  `polylog_width_to_log` (`q + 1 ≤ Nat.log2 (n^(2k+1))`),
+  `collapse_schedule_cost_bound` (width-q collapse with ≤ n factors costs
+  ≤ n^(2k+2)), `collapse_preserves_factor_sat` (semantic bridge),
+  `SweepFamily`/`choiceQ`/`choiceT`/`choice_spec`,
+  `exists_polylogSchedules_of_sweepFamily`, `sweepFamily_polytime`,
+  `sweepFamily_decision_polytime` (the `consolidation_decision_polytime` leg).
+- gate-level reorder (3.2, machine-checked): `GateStream`, `toStream_fst`,
+  `toStream_dv`, `sweep_equiv_of_factor_perm` (factor-order invariance under
+  `SweepInv`), `sweep_perm_of_perm`, `collapse_reorder`,
+  `sweepA_reorder`, `collapse_reorder_gates`.
 
 ## 2. Measured evidence (lab; Python, not in Lean)
 
@@ -103,12 +119,26 @@ corrected `E1Statement`, `e1_universal_collapse`).
   3-CNF: single cluster, 0 frozen -> cluster conditioning is identity,
   boundary 0.31–0.42n (n up to 32).
 - E1/E8 measured target schedules: width <= 7, instance sizes n >= 2^128.
+- Fresh cold-start recovery (2026-12-26, libsecp m=2 mask=0 seed=7, read
+  cutoff): `derive --full --verify-all` recovers d exactly with zero known
+  bits — r=8: visible byte [31] (8 bits, 2^8 classes), 93 classes tried,
+  0.38 s, planted match true, 2/2 rows verify; r=1: 0.12 s, same key.
+- Canary BIP340 full-round Newton (2026-12-26, measured): fixed point
+  `s − e·d − H_nonce(d‖z)`; GF(2) Newton exact at Hamming radius 1 (5/5),
+  fails at 2–16 (0/5), 50 random cold starts 0 roots (final residual
+  114–149/256); canary BSGS d<2^48 null.
 
 ## 3. Everything left to do
 
-### 3.1 Bridge Sweep.lean -> Consolidation.lean (missing glue; most valuable)
-`SweepWidthConjecture` is not wired to `PolyLogSchedules` / `E1Hypothesis` /
-`consolidation_decision_polytime`.  Needed:
+### 3.1 Bridge Sweep.lean -> Consolidation.lean (DONE 2026-12-26)
+Landed in `Sweep.lean`: cost layer restated in `SweepLab` (`projectCost`,
+`scheduleCost`, `WidthBounded`, `PolyLogSchedules`), `prefixWidths` from
+`SweepWidthLe`, `projectCost_polylog_bound` + `polylog_width_to_log` (K =
+2k+1), `collapse_schedule_cost_bound`, `SweepFamily` (uniform collapse family,
+fixed k) ⇒ `exists_polylogSchedules_of_sweepFamily` ⇒ `sweepFamily_polytime`
+⇒ `sweepFamily_decision_polytime`.  The per-instance `SweepWidthConjecture`
+still has `∃ k` inside the `∀ n`; the bridge uses the uniform `SweepFamily`
+(explicit fixed k) as the P=NP hypothesis.  Original items:
 1. From `Collapse S T q` (and its `SweepWidthLe`) at each prefix => an
    elimination-schedule family (list of step widths) that is
    `WidthBounded` by q.
@@ -122,16 +152,20 @@ corrected `E1Statement`, `e1_universal_collapse`).
 4. Also say what "instance of size n |-> stream S_n" and "the residual
    elimination is the collapse's sweep" means (the modelling bridge).
 
-### 3.2 Gate-level circuit layer (the natural boundary 1723)
+### 3.2 Gate-level circuit layer (reorder DONE 2026-12-26; natural 1723 -> 779 lab-side)
 The measured 1723 is the live-wire boundary of the toy circuit in natural
 gate order.  Formalise: gate = factor over `out :: ins`, `dv = [out]`;
 boundary = live wires (now `bndLast_subset` / `mem_bndLast_of`), SweepInv.
 Then:
 - `sweep_sound` says under `SweepInv` the sweep is the exists-projection of
   all factors, independent of order -> prove the reorder lemma (permutation
-  invariance of the sweep under SweepInv).
+  invariance of the sweep under SweepInv).  DONE: `sweep_equiv_of_factor_perm`,
+  `sweep_perm_of_perm`, `collapse_reorder`, `sweepA_reorder`,
+  `collapse_reorder_gates`, `toStream_fst`, `toStream_dv`, `GateStream`.
 - reorder the gate stream from natural gate order to the popcount-tail
-  order (measured 1723 -> 779) using that lemma.
+  order (measured 1723 -> 779) using that lemma.  The lemma is in Lean; the
+  concrete toy gate stream / its popcount-tail permutation is still lab-side
+  (not yet formalised).
 
 ### 3.3 Read-cutoff (B7) proof
 Prove `Cutoff h V` for the actual r-round hash:
