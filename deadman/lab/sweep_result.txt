@@ -1,0 +1,32 @@
+=== streaming last-use sweep width: rounds=9 05:27:06 ===
+rounds=9 pass1: 442821 vars, 1582019 clauses, d=256 (2.9s)
+  internal vars to eliminate: 442564; boundary d-bits: 256
+  pass2 (9.5s): MAX_LIVE=1122 (nond=1090) MAX_SCOPE=1058 at=(726668, 178897, 32)
+  peak_live_at=(592834, 157255, 1122, 32)
+  final alive factors=1 scope=32 (d=32, other=0) factor arity min/med/max=(32, 32, 32)
+  snap k=200000: live=548 (d=32, o=516) curmaxfactor=477 first_seen[min/med/max]=0/152623/200000
+  snap k=400000: live=867 (d=32, o=835) curmaxfactor=800 first_seen[min/med/max]=0/309775/400000
+  snap k=600000: live=1092 (d=32, o=1060) curmaxfactor=675 first_seen[min/med/max]=0/521535/599997
+  snap k=800000: live=822 (d=32, o=790) curmaxfactor=802 first_seen[min/med/max]=0/731322/799998
+  snap k=1000000: live=899 (d=32, o=867) curmaxfactor=864 first_seen[min/med/max]=0/902542/1000000
+  snap k=1200000: live=899 (d=32, o=867) curmaxfactor=867 first_seen[min/med/max]=0/1142710/1199999
+  snap k=1400000: live=700 (d=32, o=668) curmaxfactor=699 first_seen[min/med/max]=0/1311370/1399997
+  peak rss ~ 132 MB, total 12.6s
+=== done ===
+=== streaming last-use sweep width: rounds=16 05:27:19 ===
+rounds=16 pass1: 777874 vars, 2779998 clauses, d=256 (5.3s)
+  internal vars to eliminate: 777617; boundary d-bits: 256
+  pass2 (15.9s): MAX_LIVE=1346 (nond=1090) MAX_SCOPE=1282 at=(1333989, 332755, 256)
+  peak_live_at=(1077205, 292743, 1346, 256)
+  final alive factors=1 scope=256 (d=256, other=0) factor arity min/med/max=(256, 256, 256)
+  snap k=300000: live=555 (d=256, o=299) curmaxfactor=512 first_seen[min/med/max]=0/269903/299999
+  snap k=600000: live=1029 (d=256, o=773) curmaxfactor=516 first_seen[min/med/max]=0/443556/599997
+  snap k=900000: live=867 (d=256, o=611) curmaxfactor=610 first_seen[min/med/max]=0/338551/899998
+  snap k=1200000: live=1091 (d=256, o=835) curmaxfactor=1016 first_seen[min/med/max]=0/895149/1200000
+  snap k=1500000: live=1141 (d=256, o=885) curmaxfactor=1088 first_seen[min/med/max]=0/1338604/1499998
+  snap k=1800000: live=1164 (d=256, o=908) curmaxfactor=1120 first_seen[min/med/max]=0/1626954/1799999
+  snap k=2100000: live=1123 (d=256, o=867) curmaxfactor=1122 first_seen[min/med/max]=0/1912921/2099998
+  snap k=2400000: live=1089 (d=256, o=833) curmaxfactor=1088 first_seen[min/med/max]=0/2302435/2399998
+  snap k=2700000: live=807 (d=256, o=551) curmaxfactor=768 first_seen[min/med/max]=0/2619164/2699998
+  peak rss ~ 231 MB, total 21.6s
+=== done ===

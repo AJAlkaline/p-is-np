@@ -1,0 +1,54 @@
+=== signed full-circuit sweep: r=9 m=1 pin=False 05:41:13 ===
+=== signed full-circuit sweep: r=9 m=1 pin=False 05:41:24 ===
+[signed libsecp] rounds=9 m=1 pin_counter=False: 1717780 vars, 6103129 clauses, d=256 (10.5s)
+  internal to eliminate: 1717523; boundary = d only (256 vars)
+  pass2 (32.6s): MAX_LIVE=2040 (nond=1784) MAX_SCOPE=1283 at=(6095414, 1708567, 256)
+  peak_live_at=(6060024, 1705742, 2040, 256)
+  final alive factors=1 scope=256 (d=256, other=0) arity min/med/max=(256, 256, 256)
+  snap k=200000: live=421 (d=32, o=389) curmaxfactor=357 first_seen[min/med/max]=0/183351/199999
+  snap k=400000: live=652 (d=32, o=620) curmaxfactor=512 first_seen[min/med/max]=0/386289/399997
+  snap k=600000: live=808 (d=32, o=776) curmaxfactor=512 first_seen[min/med/max]=0/556637/599999
+  snap k=800000: live=1118 (d=32, o=1086) curmaxfactor=792 first_seen[min/med/max]=0/721153/800000
+  snap k=1000000: live=913 (d=32, o=881) curmaxfactor=864 first_seen[min/med/max]=0/959325/999999
+  snap k=1200000: live=909 (d=32, o=877) curmaxfactor=865 first_seen[min/med/max]=0/1139467/1200000
+  snap k=1400000: live=613 (d=32, o=581) curmaxfactor=613 first_seen[min/med/max]=0/1308774/1399999
+  snap k=1600000: live=692 (d=32, o=660) curmaxfactor=640 first_seen[min/med/max]=0/1568390/1600000
+  snap k=1800000: live=557 (d=32, o=525) curmaxfactor=524 first_seen[min/med/max]=0/1745920/1799997
+  snap k=2000000: live=597 (d=32, o=565) curmaxfactor=563 first_seen[min/med/max]=0/1785735/2000000
+  snap k=2200000: live=629 (d=32, o=597) curmaxfactor=595 first_seen[min/med/max]=0/1855026/2199997
+  snap k=2400000: live=670 (d=32, o=638) curmaxfactor=636 first_seen[min/med/max]=0/1964210/2399999
+  snap k=2600000: live=710 (d=32, o=678) curmaxfactor=676 first_seen[min/med/max]=0/2073319/2599998
+  snap k=2800000: live=750 (d=32, o=718) curmaxfactor=715 first_seen[min/med/max]=0/2202503/2799998
+  snap k=3000000: live=695 (d=32, o=663) curmaxfactor=694 first_seen[min/med/max]=0/2609319/2999998
+  snap k=3200000: live=1068 (d=256, o=812) curmaxfactor=554 first_seen[min/med/max]=0/3016114/3199997
+  snap k=3400000: live=1104 (d=256, o=848) curmaxfactor=589 first_seen[min/med/max]=0/3016499/3400000
+  snap k=3600000: live=1154 (d=256, o=898) curmaxfactor=640 first_seen[min/med/max]=0/3017357/3599997
+  snap k=3800000: live=1198 (d=256, o=942) curmaxfactor=683 first_seen[min/med/max]=0/3018215/3800000
+  snap k=4000000: live=1241 (d=256, o=985) curmaxfactor=726 first_seen[min/med/max]=0/3019034/3999999
+  snap k=4200000: live=1801 (d=256, o=1545) curmaxfactor=758 first_seen[min/med/max]=0/3620919/4199997
+  snap k=4400000: live=1842 (d=256, o=1586) curmaxfactor=758 first_seen[min/med/max]=0/3710217/4400000
+  snap k=4600000: live=1880 (d=256, o=1624) curmaxfactor=758 first_seen[min/med/max]=0/3799415/4599998
+  snap k=4800000: live=1911 (d=256, o=1655) curmaxfactor=758 first_seen[min/med/max]=0/3878743/4799998
+  snap k=5000000: live=1934 (d=256, o=1678) curmaxfactor=758 first_seen[min/med/max]=0/3928322/4999998
+  snap k=5200000: live=1953 (d=256, o=1697) curmaxfactor=758 first_seen[min/med/max]=0/3948233/5200000
+  snap k=5400000: live=1973 (d=256, o=1717) curmaxfactor=758 first_seen[min/med/max]=0/4027543/5400000
+  snap k=5600000: live=1993 (d=256, o=1737) curmaxfactor=758 first_seen[min/med/max]=0/4067202/5599998
+  snap k=5800000: live=2013 (d=256, o=1757) curmaxfactor=758 first_seen[min/med/max]=0/4116727/5799998
+  snap k=6000000: live=2034 (d=256, o=1778) curmaxfactor=762 first_seen[min/med/max]=0/4146640/5999999
+  peak rss ~ 480 MB, total 43.8s
+=== done ===
+=== signed full-circuit sweep: r=16 m=1 pin=False 05:42:21 ===
+[signed libsecp] rounds=16 m=1 pin_counter=False: 2127007 vars, 7565051 clauses, d=256 (13.1s)
+  internal to eliminate: 2126750; boundary = d only (256 vars)
+  pass2 (41.6s): MAX_LIVE=2042 (nond=1786) MAX_SCOPE=1282 at=(1471635, 371691, 256)
+  peak_live_at=(7521954, 2114971, 2042, 256)
+  final alive factors=1 scope=256 (d=256, other=0) arity min/med/max=(256, 256, 256)
+  snap k=1000000: live=1034 (d=256, o=778) curmaxfactor=771 first_seen[min/med/max]=0/859469/999999
+  snap k=2000000: live=1081 (d=256, o=825) curmaxfactor=768 first_seen[min/med/max]=0/1898718/2000000
+  snap k=3000000: live=813 (d=256, o=557) curmaxfactor=770 first_seen[min/med/max]=0/2897409/3000000
+  snap k=4000000: live=966 (d=256, o=710) curmaxfactor=708 first_seen[min/med/max]=0/3057888/4000000
+  snap k=5000000: live=1157 (d=256, o=901) curmaxfactor=766 first_seen[min/med/max]=0/4263856/4999999
+  snap k=6000000: live=1873 (d=256, o=1617) curmaxfactor=766 first_seen[min/med/max]=0/5181601/5999998
+  snap k=7000000: live=1989 (d=256, o=1733) curmaxfactor=766 first_seen[min/med/max]=0/5509402/6999999
+  peak rss ~ 550 MB, total 55.8s
+=== done ===
