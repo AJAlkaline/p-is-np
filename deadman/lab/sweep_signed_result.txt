@@ -52,3 +52,11 @@
   snap k=7000000: live=1989 (d=256, o=1733) curmaxfactor=766 first_seen[min/med/max]=0/5509402/6999999
   peak rss ~ 550 MB, total 55.8s
 === done ===
+=== signed full-circuit sweep: r=16 m=2 pin=False 06:31:55 ===
+[signed libsecp] rounds=16 m=2 pin_counter=False: 4222940 vars, 15020862 clauses, d=256 (29.1s)
+  internal to eliminate: 4222683; boundary = d only (256 vars)
+  pass2 (89.4s): MAX_LIVE=2044 (nond=1788) MAX_SCOPE=1282 at=(1471635, 371691, 256)
+  peak_live_at=(14977591, 4210857, 2044, 256)
+  final alive factors=2 scope=256 (d=256, other=0) arity min/med/max=(256, 256, 256)
+  peak rss ~ 1076 MB, total 121.3s
+=== done ===

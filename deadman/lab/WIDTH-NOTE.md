@@ -168,3 +168,142 @@ Reading:
   bits = ~1090 interface + 256 input) is constant in r and polylog/constant in
   circuit size, so the formal P=NP leg is untouched; the instance remains
   dense-practical.
+
+## FULL VERIFIER CIRCUIT: RFC6979 + ECDSA tail, inputs pinned to d (2026-12-27)
+Script `lab/sweep_signed.py` (same streaming last-use engine) on
+`circuit.build_signed` core=libsecp + affine tail `add_tail`
+(s*k == z + r*d mod n, 524-bit adders), r,s,z pinned as constants, low-R
+grind counter bits free (5/sign), low-S sign selector free, d the only
+boundary. Raw log `lab/sweep_signed_result.txt`.
+  r=9  m=1: 1,717,780 v / 6,103,129 c; MAX_LIVE=2040 (d=256, nond=1784)
+            MAX_SCOPE=1283; final 1 factor scope 256 (d=256, other=0); 480MB
+  r=16 m=1: 2,127,007 v / 7,565,051 c; MAX_LIVE=2042 (d=256, nond=1786)
+            MAX_SCOPE=1282; final 1 factor scope 256 (d=256, other=0); 550MB
+  r=16 m=2: 4,222,940 v / 15,020,862 c; MAX_LIVE=2044 (d=256, nond=1788)
+            MAX_SCOPE=1282; final 2 factors EACH scope 256 (d=256, other=0); 1076MB
+Reading: adding the whole ECDSA tail raises the non-input boundary from ~1090
+(just SHA compression interface) to ~1786: the tail's popcount/carry
+interface adds ~700 constant bits. The final residual is still ONLY the 256
+d-bits (every internal var — nonce, counter, sign, quotient, carries — is
+gone). With m signatures sharing d the residual is m independent 256-bit
+factors on the same d: d is OVERDETERMINED. The width is constant in rounds
+and in m (1786 vs 1788). Q = d*G is a bijection on d, so adding the pubkey
+gate (as a factor on d alone) makes the satisfying d unique. The full-function
+width (2044 live / 1282 max factor) is still dense, consistent with the
+synthesis above; the P=NP leg is unchanged.
+
+## Generic SAT entry point for this solver (skeleton_key)
+The exact residual-consolidation method is now exposed as a generic SAT
+solver in `deadman/skeleton_key/sweep_sat.py` (`solve(pos,neg,all_c,n)`,
+jacsat-compatible API; width-minimizing order from min-degree / last-use /
+min-fill; truth-table residuals; jacsat fallback when width > table cap).
+Tests: `skeleton_key/sweep_sat_test.py` validate / fuzz / bench; on the
+width-bounded S-box chain family it is ~1000x faster than jacsat at 12 layers
+(SAT 0.043s vs 12.1s; UNSAT 0.009s vs 34.7s) and it wins the structured suite
+average. `lab/rfc6979lab/recover_d.py` wires the full verifier circuit above
+to the solver: `recover_d(rows, Q)` returns the unique d (multiple rows share
+d; Q gate checked).
+
+## KIMI LINES: ROBDD residuals, prefix oracle, preprocessing (2026-12-27)
+`proof_attempt_20261227/` (Kimi): (a) `prefix_oracle.py` builds an exact
+prefix-decision oracle via an ROBDD residual; witness extraction is n graph
+walks. (b) `width_counterexample.py` gives the all-positive-triples family:
+primal=K_n, structural width n-1 for every order, yet SAT trivially by pure
+literals; also shows the existing consolidation width/schedule_cost omits the
+transient conjunction arity (`and_many` materialises a relation of scope n).
+We reproduced both and followed the lines:
+- `sweep_sat.py` now does sound pure-literal + unit-propagation preprocessing
+  (kills the clique family in one pass; stats fixed_vars=n, max_join=0) and
+  tracks the honest transient join arity (`max_join = post-projection width+1`
+  in our bucket scheme; no hidden blow-up). Verifier circuit check: r16
+  unsigned conv-A has 0 unit clauses and 0 pure literals -> preprocessing does
+  NOT shrink the cryptographic circuit.
+- ROBDD bucket elimination (`lab/bdd_bucket_probe.py`, BDDManager from
+  rfc6979lab/bdd.py + our last-use order): keeping one BDD factor per bucket
+  avoids the monolithic AND(all clauses) that blew in ResidualPrefixOracle.
+  Results: clique n=16: SAT, 1,910 nodes, 0.014s (vs table transient 2^16).
+  ecdsa_ladder b=8 M=1 (truth-table value-width 40 -> 2^41-bit table):
+  SAT d_match=True in 20.2s, 1.75M BDD nodes -> ROBDD compression DOES beat
+  the table at intermediate width. But rfc6979 conv-A nonce circuit r=1
+  (25,317 vars) blew past 3.85M nodes at step 971/25,317 in 52s -> ROBDD does
+  not rescue the SHA chain. b=8 M=4 also hit 4M nodes at step 4675/6572.
+Conclusion along these lines: representation and semantic simplification can
+beat structural width on some families (clique: pure literals/linear BDD;
+arithmetic ladder: BDD handles width 40), but neither preprocessing nor BDD
+scales to the 256-bit SHA verifier; the practical reductions remain
+multi-target ECDLP (~2^110-119 EC-ops) and the small-d BSGS lane.
+
+## ROUND LADDER: truncated SHA-256 r=1..64 (measured 2026-12-27)
+`sweep_width.py` on the conv-A nonce circuit (core rfc6979, m=1, tail-free)
+for each round count.  `V_r` = d-bits read by r truncated rounds (B7);
+`final` = residual scope after eliminating all internal vars; closed-form
+cost is the B14/E6 derive cost 2^|V_r| chains.
+```
+ r  |V_r|  final  MAX_SCOPE  MAX_LIVE   derive cost
+ 1     8      8        198       222      2^8
+ 2     8      8        519       554      2^8
+ 4     8      8        778       812      2^8
+ 8     8      8       1034      1098      2^8
+ 9    32     32       1058      1122      2^32
+10    64     64       1090      1154      2^64
+12   128    128       1154      1218      2^128
+14   192    192       1218      1282      2^192
+16   256    256       1282      1346      2^256
+64   256    256       1570      2882      2^256
+```
+Reading:
+- The read-cutoff ladder is exact in the sweep: final scope = |V_r|
+  (8 for r<=8, then +32/round to 256 at r=16, then fixed). For 8<=r<=16
+  MAX_SCOPE = 1026 + |V_r| and MAX_LIVE = 1090 + |V_r| (the compression
+  interface constant is 1026/1090).
+- CORRECTION to the earlier "constant in rounds": that holds only for
+  r<=16.  The full r=64 compression builds the 16-word message schedule
+  (W[16..63]) and more round diffusion: MAX_LIVE=2882 (non-d 2626) and
+  MAX_SCOPE=1570. The final residual is still one factor over all 256 d-bits.
+- Ladder cost: 2^|V_r| is 2^8 through r=8, then multiplies by 2^32 each
+  round (r=9: 2^32, r=10: 2^64, ..., r=16: 2^256). Only r<=9 is practical;
+  r=10 is already 2^64 and r=16 hits 2^256.  Rounds 16..64 add no new d
+  bits; they only increase confusion and the sweep boundary (1282->1570,
+  1346->2882).
+- For a *full-round* signature the intermediate truncated relations are not
+  restrictions of its relation: each r-round circuit enforces k_r(d)=affine(d)
+  and has its own ~1 spurious solution d_r != d_true; the true d appears
+  only at r=64 (avalanche: one visible bit changes ~128/256 after-B1 bits
+  even at round 1). So a solved rung cannot warm-start the next; the ladder
+  works only when the signer itself is truncated at r.
+- Kimi's new folders (poly_residual / witness_only / fixed_order_lower_bound):
+  adaptive/grouped variable order can turn a bad fixed-order exponential into
+  linear when constraints are grouped (G_k: 2^k vs 3k), and witness-only DFS
+  is linear when the good order exposes forced variables (H_k: a,b first).
+  For truncated SHA the order gains are small (mindegree vs lastuse: r1
+  179 vs 190, r2 475 vs 511; minfill too slow at 25k vars), and the
+  visible-bit map is avalanche so no partial prefix is pruned early:
+  witness-only DFS and the closed-form scan both pay ~2^|V_r|.  A complete
+  ROBDD compiler is exact-or-abort; the SHA r=1 ROBDD already exceeded
+  3.85M nodes at step 971/25,317 (see bdd_bucket_probe).  So the new work
+  sharpens the order question but does not turn any rung >9 practical.
+- d_r vs d_true relation (checked numerically, seed 0, t=2/4/8): with
+  A(d)=s^-1(z+r d) mod N and K_t the raw truncated nonce, a rung satisfies
+  K_t(d_t) = +-A(d_t) (the +- is required: low-S publishes s=min(s0,N-s0));
+  the true key satisfies K_64(d*) = +-A(d*). Hence exactly
+  d* - d_t = r^-1 s (K_64(d*) -+ K_t(d_t)) mod N.  The bracket is a
+  difference of two unrelated pseudorandom 256-bit nonces; no bit/prefix
+  structure survives the mod-N multiplication. Empirically d_t looks like
+  an independent random key: Hamming distances to d* 114-139 (random ~128),
+  visible bits/bytes differ, and for a truncated r=8 signature the same
+  rung method does recover d* (true_in=True), so the spurious d_t for the
+  full signature is real.  SHA's Jacobian is full-rank/avalanche, so no
+  derivative/Newton correction from hd~128 either (basin is hd<=1-2).
+  Therefore no simple relationship bounds the next rung's prefix/class.
+- Truncated rounds conditioned on the same d vs Kimi-style step-up: if you
+  hold the true d, K_t(d) are just partial evaluations and the signature only
+  constrains K_64(d)=+-A(d); intermediate rounds give no extra equations on d.
+  A valid ladder requires the true visible bits V_t to be supplied (e.g. a
+  truncated signer / leak): then per-rung cost is 2^24 (r=9) and 2^32/round
+  afterwards (~3e10 total), but the real corpus has only full-round sigs and
+  all leak channels were measured flat. Kimi's adaptive/grouped order (G_k:
+  2^k -> 3k), witness-only search (H_k: bad order 2^k vs good order linear),
+  ROBDD/prefix oracle, and branching/decimation all rely on local structure,
+  forced variables, or a propagation cascade; the SHA verifier's boundary is
+  the ~1026-bit compression interface with avalanche mixing (no forced
+  partial visible bits), so they shave constants but not the exponential.
