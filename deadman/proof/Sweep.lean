@@ -1158,6 +1158,516 @@ theorem mem_bndLast_of {v : Nat} :
 #print axioms bndLast_subset
 #print axioms mem_bndLast_of
 
+/-! ## Bridge: collapse => cost-bounded elimination schedule => P = NP core
+
+  The cost layer of `Consolidation.lean` restated in this self-contained file
+  (Lean core only, no imports beyond `Init`).  `Collapse S T q` is a sound
+  rewrite (`collapse_sat`) of the verifier's stream `S` to a stream `T` whose
+  sweep width is at most `q` at every prefix (`SweepWidthLe`), with every target
+  factor depending on at most `q` variables (`small`).  A collapse therefore
+  yields an elimination schedule: the list of `T.length` prefix widths, each at
+  most `q` (`prefixWidths_bounded`), costing at most
+  `T.length * projectCost q` (`prefixWidths_cost_le`); a polylog bound on `q`
+  turns that into a polynomial cost (`collapse_schedule_cost_bound`) and, for a
+  uniform family of collapsed verifier streams, into `PolyLogSchedules`
+  (`exists_polylogSchedules_of_sweepFamily`) and the polynomial-time decision
+  bound (`sweepFamily_decision_polytime`), which is the `Consolidation.lean`
+  `consolidation_decision_polytime` leg of E8.
+
+  Modelling bridge (prose, not machine-checked here): an instance of size `n`
+  is mapped to the stream `S n` of its verifier-circuit factors in the chosen
+  gate order, with each factor's dead list given by the variables not read by
+  any later factor; the residual elimination is exactly the sweep
+  (`sweep_sound`), and a `Collapse` is a sound rewrite of that stream.  The
+  Lean content below is the cost/width arithmetic that connects a collapse
+  family to the polynomial-time schedule family priced in `Consolidation.lean`;
+  the semantic bridge is `collapse_preserves_factor_sat`. -/
+
+/-- One projection step reads both extensions of each of the `2^w` remaining
+boundary assignments (same definition as `ConsolidationLab.projectCost`). -/
+def projectCost (w : Nat) : Nat := 2 * 2 ^ w
+
+theorem projectCost_eq (w : Nat) : projectCost w = 2 ^ (w + 1) := by
+  rw [projectCost, Nat.pow_succ, Nat.mul_comm]
+
+theorem projectCost_mono {w W : Nat} (h : w ≤ W) :
+    projectCost w ≤ projectCost W := by
+  unfold projectCost
+  have hpow : 2 ^ w ≤ 2 ^ W := Nat.pow_le_pow_right (by decide) h
+  omega
+
+/-- Cost of a schedule of projection steps, one per listed intermediate width. -/
+def scheduleCost : List Nat → Nat
+  | [] => 0
+  | w :: ws => projectCost w + scheduleCost ws
+
+/-- Width-bounded schedule cost: every step width at most `W`. -/
+theorem scheduleCost_le : ∀ (ws : List Nat) (W : Nat),
+    (∀ w, w ∈ ws → w ≤ W) → scheduleCost ws ≤ ws.length * projectCost W
+  | [], W, _ => by simp [scheduleCost]
+  | w :: ws, W, h => by
+      unfold scheduleCost
+      rw [List.length_cons]
+      have hw : w ≤ W := h w (by simp)
+      have hws : scheduleCost ws ≤ ws.length * projectCost W :=
+        scheduleCost_le ws W (by intro x hx; exact h x (by simp [hx]))
+      have hpc : projectCost w ≤ projectCost W := projectCost_mono hw
+      calc
+        projectCost w + scheduleCost ws ≤ projectCost W + ws.length * projectCost W :=
+          Nat.add_le_add hpc hws
+        _ = (ws.length + 1) * projectCost W := by
+          rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
+
+/-- A schedule of intermediate widths `ws` is width-bounded by `W`. -/
+def WidthBounded (ws : List Nat) (W : Nat) : Prop := ∀ w, w ∈ ws → w ≤ W
+
+/-- Polylogarithmic-width schedule family: at most `n` steps and every step
+width `w` satisfies `w + 1 ≤ Nat.log2 (n ^ k)`, i.e. `projectCost w ≤ n ^ k`
+(`log2_width_cost`).  Same definition as `ConsolidationLab.PolyLogSchedules`. -/
+def PolyLogSchedules (scheduleWidths : Nat → List Nat) : Prop :=
+  ∃ k : Nat, ∀ n : Nat, 1 ≤ n →
+    (scheduleWidths n).length ≤ n ∧
+    ∀ w, w ∈ scheduleWidths n → (w + 1 : Nat) ≤ Nat.log2 (n ^ k)
+
+/-- `projectCost W = 2 ^ (W+1) ≤ n ^ k` follows from
+`W + 1 ≤ Nat.log2 (n ^ k)` by `Nat.le_log2`. -/
+theorem log2_width_cost : ∀ (n W k : Nat), 1 ≤ n →
+    (W + 1 : Nat) ≤ Nat.log2 (n ^ k) → projectCost W ≤ n ^ k := by
+  intro n W k hn hlog
+  have hpos : 0 < n ^ k := Nat.pow_pos (by omega)
+  have hnz : n ^ k ≠ 0 := by
+    intro h
+    rw [h] at hpos
+    exact Nat.lt_irrefl 0 hpos
+  calc projectCost W = 2 ^ (W + 1) := projectCost_eq W
+    _ ≤ n ^ k := (Nat.le_log2 hnz).mp hlog
+
+/-- Schedule-level polylog bound: every step of width `w` with
+`w + 1 ≤ Nat.log2 (n ^ k)` costs at most `n ^ k`. -/
+theorem scheduleCost_log2_bound : ∀ (ws : List Nat) (n k : Nat), 1 ≤ n →
+    (∀ w, w ∈ ws → (w + 1 : Nat) ≤ Nat.log2 (n ^ k)) →
+    scheduleCost ws ≤ ws.length * n ^ k := by
+  intro ws
+  induction ws with
+  | nil => intro n k _ _; simp [scheduleCost]
+  | cons w ws ih =>
+    intro n k hn h
+    have hw : projectCost w ≤ n ^ k := log2_width_cost n w k hn (h w (by simp))
+    have hih : scheduleCost ws ≤ ws.length * n ^ k :=
+      ih n k hn (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    unfold scheduleCost
+    rw [List.length_cons]
+    calc projectCost w + scheduleCost ws ≤ n ^ k + ws.length * n ^ k :=
+          Nat.add_le_add hw hih
+      _ = (ws.length + 1) * n ^ k := by rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
+
+/-- Polylog-width schedule family => polynomial total projection cost. -/
+theorem polyLogSchedules_polytime {scheduleWidths : Nat → List Nat}
+    (h : PolyLogSchedules scheduleWidths) :
+    ∃ k : Nat, ∀ n : Nat, 1 ≤ n → scheduleCost (scheduleWidths n) ≤ n ^ k := by
+  obtain ⟨k, hk⟩ := h
+  refine ⟨k + 1, fun n hn => ?_⟩
+  have h1 := scheduleCost_log2_bound (scheduleWidths n) n k hn (hk n hn).2
+  have h2 : (scheduleWidths n).length * n ^ k ≤ n * n ^ k :=
+    Nat.mul_le_mul (hk n hn).1 (Nat.le_refl (n ^ k))
+  rw [Nat.mul_comm n (n ^ k)] at h2
+  rw [Nat.pow_succ]
+  exact Nat.le_trans h1 h2
+
+/-- The decision leg (restated from `ConsolidationLab.consolidation_decision_polytime`):
+polylog-width schedule family + polynomial schedule construction => polynomial
+total cost for construction and replay. -/
+theorem consolidation_decision_polytime (buildCost : Nat → Nat)
+    {scheduleWidths : Nat → List Nat}
+    (h : PolyLogSchedules scheduleWidths)
+    (hbuild : ∃ c : Nat, ∀ n : Nat, 1 ≤ n → buildCost n ≤ n ^ c) :
+    ∃ k : Nat, ∀ n : Nat, 1 ≤ n →
+      buildCost n + scheduleCost (scheduleWidths n) ≤ n ^ k := by
+  obtain ⟨c, hc⟩ := hbuild
+  obtain ⟨k1, hcond⟩ := h
+  obtain ⟨k0, hk⟩ := polyLogSchedules_polytime ⟨k1, hcond⟩
+  refine ⟨c + (k0 + 1) + 1, fun n hn => ?_⟩
+  cases Nat.eq_or_lt_of_le hn with
+  | inl h1 =>
+    subst h1
+    have hempty : (scheduleWidths 1 : List Nat) = [] := by
+      cases hw : scheduleWidths 1 with
+      | nil => rfl
+      | cons w ws =>
+        exfalso
+        have hme : w ∈ scheduleWidths 1 := hw ▸ List.Mem.head ws
+        have hw2 := (hcond 1 (Nat.le_refl 1)).2 w hme
+        rw [Nat.one_pow] at hw2
+        have h0 : Nat.log2 1 = 0 := by decide
+        omega
+    have hbc : buildCost 1 ≤ 1 ^ c := hc 1 (Nat.le_refl 1)
+    rw [Nat.one_pow] at hbc
+    rw [Nat.one_pow, hempty]
+    have hsc : scheduleCost [] = 0 := rfl
+    omega
+  | inr h1 =>
+    have hpos : 0 < n := by omega
+    have hn2 : 2 ≤ n := by omega
+    have h1b : buildCost n ≤ n ^ c := hc n hn
+    have h2b : scheduleCost (scheduleWidths n) ≤ n ^ k0 := hk n hn
+    have hE : ∀ a : Nat, a ≤ c + (k0 + 1) → n ^ a ≤ n ^ (c + (k0 + 1)) :=
+      fun a ha => Nat.pow_le_pow_right hpos ha
+    have s1 : buildCost n ≤ n ^ (c + (k0 + 1)) :=
+      Nat.le_trans h1b (hE c (by omega))
+    have s2 : scheduleCost (scheduleWidths n) ≤ n ^ (c + (k0 + 1)) :=
+      Nat.le_trans h2b (hE k0 (by omega))
+    have hsum : buildCost n + scheduleCost (scheduleWidths n) ≤
+        n ^ (c + (k0 + 1)) + n ^ (c + (k0 + 1)) := Nat.add_le_add s1 s2
+    calc buildCost n + scheduleCost (scheduleWidths n) ≤
+        n ^ (c + (k0 + 1)) + n ^ (c + (k0 + 1)) := hsum
+      _ = 2 * n ^ (c + (k0 + 1)) := (Nat.two_mul _).symm
+      _ ≤ n ^ (c + (k0 + 1)) * n := by
+          rw [Nat.mul_comm 2 (n ^ (c + (k0 + 1)))]
+          exact Nat.mul_le_mul_left (n ^ (c + (k0 + 1))) hn2
+      _ = n ^ (c + (k0 + 1) + 1) := by rw [Nat.pow_succ]
+
+/-- Polylog width arithmetic: `q ≤ k·log₂ n + k` gives
+`projectCost q = 2^(q+1) ≤ n^(2k+1)` for `n ≥ 2`. -/
+theorem projectCost_polylog_bound {q n k : Nat} (hn : 2 ≤ n)
+    (hq : q ≤ k * Nat.log2 n + k) : projectCost q ≤ n ^ (2 * k + 1) := by
+  have hq2 : 2 ^ q ≤ 2 ^ k * n ^ k := two_pow_le_poly (by omega) hq
+  rw [projectCost_eq]
+  calc 2 ^ (q + 1) = 2 * 2 ^ q := by rw [Nat.pow_succ, Nat.mul_comm]
+    _ ≤ 2 * (2 ^ k * n ^ k) := Nat.mul_le_mul_left 2 hq2
+    _ = 2 ^ (k + 1) * n ^ k := by
+        rw [← Nat.mul_assoc, Nat.mul_comm 2 (2 ^ k), ← Nat.pow_succ]
+    _ ≤ n ^ (k + 1) * n ^ k :=
+        Nat.mul_le_mul_right (n ^ k) (Nat.pow_le_pow_left hn (k + 1))
+    _ = n ^ (2 * k + 1) := by
+        rw [← Nat.pow_add]
+        congr 1
+        omega
+
+/-- The exact `Nat.log2` form of the width condition: from
+`q ≤ k·log₂ n + k` (`n ≥ 2`) obtain `q + 1 ≤ Nat.log2 (n ^ (2k+1))`, i.e.
+the `PolyLogSchedules` hypothesis with exponent `K = 2k+1`. -/
+theorem polylog_width_to_log {q n k : Nat} (hn : 2 ≤ n)
+    (hq : q ≤ k * Nat.log2 n + k) :
+    q + 1 ≤ Nat.log2 (n ^ (2 * k + 1)) := by
+  have hpc : projectCost q ≤ n ^ (2 * k + 1) := projectCost_polylog_bound hn hq
+  rw [projectCost_eq] at hpc
+  have hpos : 0 < n ^ (2 * k + 1) := Nat.pow_pos (by omega)
+  exact (Nat.le_log2 (Nat.ne_of_gt hpos)).mpr hpc
+
+/-- The prefix-width schedule extracted from a `SweepWidthLe` certificate: at
+prefix `i` take the length of the boundary support supplied by the certificate. -/
+noncomputable def prefixWidths (R : (Nat → Bool) → Bool)
+    (T : List (((Nat → Bool) → Bool) × List Nat)) (q : Nat)
+    (hw : SweepWidthLe R T q) : List Nat :=
+  (List.range T.length).map fun i =>
+    (Classical.choose (hw (T.take i) (T.drop i) (List.take_append_drop i T).symm)).length
+
+theorem prefixWidths_bounded (R : (Nat → Bool) → Bool)
+    (T : List (((Nat → Bool) → Bool) × List Nat)) (q : Nat)
+    (hw : SweepWidthLe R T q) :
+    WidthBounded (prefixWidths R T q hw) q := by
+  intro w hwmem
+  unfold prefixWidths at hwmem
+  rw [List.mem_map] at hwmem
+  obtain ⟨i, _, rfl⟩ := hwmem
+  exact (Classical.choose_spec (hw (T.take i) (T.drop i)
+    (List.take_append_drop i T).symm)).1
+
+theorem prefixWidths_length (R : (Nat → Bool) → Bool)
+    (T : List (((Nat → Bool) → Bool) × List Nat)) (q : Nat)
+    (hw : SweepWidthLe R T q) :
+    (prefixWidths R T q hw).length = T.length := by
+  unfold prefixWidths
+  rw [List.length_map, List.length_range]
+
+theorem prefixWidths_cost_le (R : (Nat → Bool) → Bool)
+    (T : List (((Nat → Bool) → Bool) × List Nat)) (q : Nat)
+    (hw : SweepWidthLe R T q) :
+    scheduleCost (prefixWidths R T q hw) ≤ T.length * projectCost q := by
+  have hb := prefixWidths_bounded R T q hw
+  have h1 := scheduleCost_le (prefixWidths R T q hw) q hb
+  rwa [prefixWidths_length R T q hw] at h1
+
+/-- A per-instance cost bound: a `Collapse` of width `q` with polylog width and
+at most `n` target factors has an explicit schedule of cost `≤ n^(2k+2)`. -/
+theorem collapse_schedule_cost_bound {n q k : Nat}
+    {S T : List (((Nat → Bool) → Bool) × List Nat)}
+    (hn : 2 ≤ n) (hq : q ≤ k * Nat.log2 n + k)
+    (hc : Collapse S T q) (hlen : T.length ≤ n) :
+    scheduleCost (prefixWidths (fun _ => true) T q hc.width) ≤ n ^ (2 * k + 2) := by
+  have h1 := prefixWidths_cost_le (fun _ => true) T q hc.width
+  have h2 : T.length * projectCost q ≤ n * n ^ (2 * k + 1) :=
+    Nat.mul_le_mul hlen (projectCost_polylog_bound hn hq)
+  calc scheduleCost (prefixWidths (fun _ => true) T q hc.width)
+      ≤ T.length * projectCost q := h1
+    _ ≤ n * n ^ (2 * k + 1) := h2
+    _ = n ^ (2 * k + 2) := by
+        have h : 2 * k + 2 = (2 * k + 1) + 1 := by omega
+        rw [h, Nat.pow_succ]
+        exact Nat.mul_comm n (n ^ (2 * k + 1))
+
+/-- Semantic bridge: a collapse preserves satisfiability of the stream, and
+under `SweepInv` satisfiability of the target stream is exactly satisfiability
+of the conjunction of its factors.  (The stream `S n` is the constraint system
+of the verifier on instances of size `n`; a `Collapse` is a sound rewrite.) -/
+theorem collapse_preserves_factor_sat
+    {S T : List (((Nat → Bool) → Bool) × List Nat)} {q : Nat}
+    (hc : Collapse S T q) (hT : SweepInv T) :
+    SatStream S ↔ ∃ y : Nat → Bool, ∀ p ∈ T, p.1 y = true :=
+  (collapse_sat hc).trans (satStream_iff hT)
+
+/-- A uniform family of collapsed verifier streams: for every instance size
+`n ≥ 2` there is a collapse of width `q ≤ k·log₂ n + k` with at most `n`
+target factors, for one fixed `k` (the uniform quantifier the per-instance
+`SweepWidthConjecture` needs for a schedule family). -/
+def SweepFamily (S : Nat → List (((Nat → Bool) → Bool) × List Nat)) : Prop :=
+  ∃ k : Nat, ∀ n : Nat, 2 ≤ n →
+    ∃ q : Nat, ∃ T : List (((Nat → Bool) → Bool) × List Nat),
+      q ≤ k * Nat.log2 n + k ∧ Collapse (S n) T q ∧ T.length ≤ n
+
+/-- Classical choice of the width from a per-`n` collapse witness. -/
+noncomputable def choiceQ {S : List (((Nat → Bool) → Bool) × List Nat)}
+    {k n : Nat}
+    (h : ∃ q : Nat, ∃ T : List (((Nat → Bool) → Bool) × List Nat),
+      q ≤ k * Nat.log2 n + k ∧ Collapse S T q ∧ T.length ≤ n) : Nat :=
+  Classical.choose h
+
+/-- Classical choice of the target stream from a per-`n` collapse witness. -/
+noncomputable def choiceT {S : List (((Nat → Bool) → Bool) × List Nat)}
+    {k n : Nat}
+    (h : ∃ q : Nat, ∃ T : List (((Nat → Bool) → Bool) × List Nat),
+      q ≤ k * Nat.log2 n + k ∧ Collapse S T q ∧ T.length ≤ n) :
+    List (((Nat → Bool) → Bool) × List Nat) :=
+  Classical.choose (Classical.choose_spec h)
+
+theorem choice_spec {S : List (((Nat → Bool) → Bool) × List Nat)}
+    {k n : Nat}
+    (h : ∃ q : Nat, ∃ T : List (((Nat → Bool) → Bool) × List Nat),
+      q ≤ k * Nat.log2 n + k ∧ Collapse S T q ∧ T.length ≤ n) :
+    choiceQ h ≤ k * Nat.log2 n + k ∧
+    Collapse S (choiceT h) (choiceQ h) ∧ (choiceT h).length ≤ n := by
+  unfold choiceQ choiceT
+  exact Classical.choose_spec (Classical.choose_spec h)
+
+/-- **Bridge theorem (schedules).**  A uniform sweep-width collapse family
+(`SweepFamily`) yields a `PolyLogSchedules` family: at each `n ≥ 2` use the
+prefix widths of the chosen collapse; at `n = 1` the schedule is empty. -/
+theorem exists_polylogSchedules_of_sweepFamily
+    {S : Nat → List (((Nat → Bool) → Bool) × List Nat)}
+    (h : SweepFamily S) :
+    ∃ sw : Nat → List Nat, PolyLogSchedules sw := by
+  obtain ⟨k, hk⟩ := h
+  let sw : Nat → List Nat := fun n =>
+    if h2 : 2 ≤ n then
+      let hkn := hk n h2
+      prefixWidths (fun _ => true) (choiceT hkn) (choiceQ hkn)
+        (choice_spec hkn).2.1.width
+    else []
+  refine ⟨sw, ?_⟩
+  refine ⟨2 * k + 1, fun n hn => ?_⟩
+  by_cases h2 : 2 ≤ n
+  · let hkn := hk n h2
+    have hspec := choice_spec hkn
+    have hswn : sw n = prefixWidths (fun _ => true) (choiceT hkn) (choiceQ hkn)
+        (choice_spec hkn).2.1.width := by
+      simp [sw, h2, hkn]
+    have hlen : (sw n).length ≤ n := by
+      rw [hswn, prefixWidths_length]
+      exact hspec.2.2
+    refine ⟨hlen, ?_⟩
+    intro x hx
+    rw [hswn] at hx
+    have hb := prefixWidths_bounded (fun _ => true) (choiceT hkn) (choiceQ hkn)
+      (choice_spec hkn).2.1.width
+    have hxle : x ≤ choiceQ hkn := hb x hx
+    exact Nat.le_trans (Nat.succ_le_succ hxle)
+      (polylog_width_to_log h2 hspec.1)
+  · have hn1 : n = 1 := by omega
+    subst hn1
+    have hsw1 : sw 1 = [] := by simp [sw]
+    refine ⟨?_, ?_⟩
+    · rw [hsw1]; simp
+    · intro x hx
+      rw [hsw1] at hx
+      simp at hx
+
+/-- **Bridge theorem (polynomial cost).**  A uniform sweep-width collapse
+family gives a polylog schedule family with polynomial total projection cost
+`n^K` (`polyLogSchedules_polytime`; the `Consolidation.lean` E8 verifier leg). -/
+theorem sweepFamily_polytime
+    {S : Nat → List (((Nat → Bool) → Bool) × List Nat)}
+    (h : SweepFamily S) :
+    ∃ (sw : Nat → List Nat) (K : Nat),
+      PolyLogSchedules sw ∧ ∀ n : Nat, 1 ≤ n → scheduleCost (sw n) ≤ n ^ K := by
+  obtain ⟨sw, hsw⟩ := exists_polylogSchedules_of_sweepFamily h
+  obtain ⟨K, hK⟩ := polyLogSchedules_polytime hsw
+  exact ⟨sw, K, hsw, hK⟩
+
+/-- **Bridge theorem (decision leg / P = NP core).**  If every instance size
+admits a uniformly polylogarithmic-width collapse family (`SweepFamily`) and
+the schedule construction costs at most `n^c`, then construction plus residual
+sweep replay is polynomial-time (`consolidation_decision_polytime`).  With
+3SAT NP-complete (Cook--Levin, cited not re-proved), the universality of the
+sweep-width collapse family over 3SAT instance streams is the remaining open
+sentence; the machine-checked content is the conditional. -/
+theorem sweepFamily_decision_polytime
+    {S : Nat → List (((Nat → Bool) → Bool) × List Nat)}
+    (h : SweepFamily S) (buildCost : Nat → Nat)
+    (hbuild : ∃ c : Nat, ∀ n : Nat, 1 ≤ n → buildCost n ≤ n ^ c) :
+    ∃ (sw : Nat → List Nat) (K : Nat),
+      PolyLogSchedules sw ∧
+      ∀ n : Nat, 1 ≤ n → buildCost n + scheduleCost (sw n) ≤ n ^ K := by
+  obtain ⟨sw, hsw⟩ := exists_polylogSchedules_of_sweepFamily h
+  obtain ⟨K, hK⟩ := consolidation_decision_polytime buildCost hsw hbuild
+  exact ⟨sw, K, hsw, hK⟩
+
+/-! ## Gate-level reorder lemma (the natural 1723 boundary -> popcount-tail 779)
+
+  A gate stream is an `SF` stream whose factors depend on their support
+  (`GateStream`; in the lab instance a gate's support is `out :: ins`, with the
+  dead list the variables no later factor reads).  Under `SweepInv` the sweep is
+  the ∃-projection of the conjunction of all factors (`sweep_sound`), so it is
+  invariant under reordering the factors whenever the eliminated-variable set
+  is unchanged: `sweep_equiv_of_factor_perm` and `sweep_perm_of_perm`.  Hence a
+  `Collapse` of the natural-order stream yields a `Collapse` of any reordered
+  stream at the same width (`collapse_reorder`, `collapse_reorder_gates`) —
+  the formal content of the measured natural-order 1723 -> popcount-tail 779
+  reorder. -/
+
+/-- A gate stream: every step's factor depends on its support. -/
+def GateStream (steps : List SF) : Prop := ∀ s ∈ steps, DependsOn s.f s.T
+
+/-- Factor-order invariance of the sweep under `SweepInv`: same factor multiset
+(as a list permutation) and same eliminated variables (as a membership set)
+gives the same sweep state from the constant-true start. -/
+theorem sweep_equiv_of_factor_perm {S T : List (((Nat → Bool) → Bool) × List Nat)}
+    (hS : SweepInv S) (hT : SweepInv T)
+    (hp : (S.map (fun p => p.1)).Perm (T.map (fun p => p.1)))
+    (hd : ∀ v, v ∈ S.flatMap (fun p => p.2) ↔ v ∈ T.flatMap (fun p => p.2)) :
+    ∀ x : Nat → Bool, sweep (fun _ => true) S x = sweep (fun _ => true) T x := by
+  intro x
+  have hiff : (sweep (fun _ => true) S x = true) ↔
+      (sweep (fun _ => true) T x = true) := by
+    rw [sweep_sound (fun _ => true) S x hS, sweep_sound (fun _ => true) T x hT]
+    have hf : ∀ y : Nat → Bool,
+        (∀ p ∈ S, p.1 y = true) ↔ (∀ p ∈ T, p.1 y = true) := by
+      intro y
+      have hSall : (S.map (fun p => p.1)).all (fun f => f y) = true ↔
+          ∀ p ∈ S, p.1 y = true := by
+        rw [List.all_eq_true]
+        constructor
+        · intro h p hp
+          exact h p.1 (List.mem_map.mpr ⟨p, hp, rfl⟩)
+        · intro h f hf'
+          obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hf'
+          exact h p hp
+      have hTall : (T.map (fun p => p.1)).all (fun f => f y) = true ↔
+          ∀ p ∈ T, p.1 y = true := by
+        rw [List.all_eq_true]
+        constructor
+        · intro h p hp
+          exact h p.1 (List.mem_map.mpr ⟨p, hp, rfl⟩)
+        · intro h f hf'
+          obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hf'
+          exact h p hp
+      rw [← hSall, ← hTall, hp.all_eq]
+    constructor
+    · rintro ⟨y, hagS, _, hallS⟩
+      refine ⟨y, ?_, rfl, (hf y).mp hallS⟩
+      intro v hvT
+      exact hagS v (fun hvS => hvT ((hd v).mp hvS))
+    · rintro ⟨y, hagT, _, hallT⟩
+      refine ⟨y, ?_, rfl, (hf y).mpr hallT⟩
+      intro v hvS
+      exact hagT v (fun hvT => hvS ((hd v).mpr hvT))
+  exact Bool.eq_iff_iff.mpr hiff
+
+/-- Pair-list permutation invariance of the sweep under `SweepInv`. -/
+theorem sweep_perm_of_perm {S T : List (((Nat → Bool) → Bool) × List Nat)}
+    (hS : SweepInv S) (hT : SweepInv T) (hp : S.Perm T) :
+    ∀ x : Nat → Bool, sweep (fun _ => true) S x = sweep (fun _ => true) T x := by
+  apply sweep_equiv_of_factor_perm hS hT (hp.map (fun p => p.1))
+  intro v
+  rw [List.mem_flatMap, List.mem_flatMap]
+  constructor
+  · rintro ⟨p, hpS, hv⟩
+    exact ⟨p, hp.mem_iff.mp hpS, hv⟩
+  · rintro ⟨p, hpT, hv⟩
+    exact ⟨p, hp.mem_iff.mpr hpT, hv⟩
+
+/-- A sound collapse survives reordering of the source stream. -/
+theorem collapse_reorder {S S' T : List (((Nat → Bool) → Bool) × List Nat)}
+    {q : Nat} (hc : Collapse S T q) (hS : SweepInv S) (hS' : SweepInv S')
+    (hp : (S.map (fun p => p.1)).Perm (S'.map (fun p => p.1)))
+    (hd : ∀ v, v ∈ S.flatMap (fun p => p.2) ↔ v ∈ S'.flatMap (fun p => p.2)) :
+    Collapse S' T q where
+  equiv := fun x =>
+    (sweep_equiv_of_factor_perm hS hS' hp hd x).symm.trans (hc.equiv x)
+  width := hc.width
+  small := hc.small
+
+theorem toStream_fst (S : List SF) :
+    (toStream S).map (fun p => p.1) = S.map (fun s => s.f) := by
+  simp [toStream, List.map_map, Function.comp_def]
+
+theorem toStream_dv (S : List SF) :
+    (toStream S).flatMap (fun p => p.2) = S.flatMap (fun s => s.dv) := by
+  induction S with
+  | nil => rfl
+  | cons s r ih =>
+      show (toStream (s :: r)).flatMap (fun p => p.2) = (s :: r).flatMap (fun s => s.dv)
+      rw [show toStream (s :: r) = (s.f, s.dv) :: toStream r from rfl]
+      rw [List.flatMap_cons, List.flatMap_cons, ih]
+
+/-- Gate-stream form: reordering an `SF` gate stream (same factor multiset,
+same eliminated-variable set) preserves the sweep state. -/
+theorem sweepA_reorder {S S' : List SF}
+    (hS : SweepInv (toStream S)) (hS' : SweepInv (toStream S'))
+    (hp : (S.map (fun s => s.f)).Perm (S'.map (fun s => s.f)))
+    (hd : ∀ v, v ∈ S.flatMap (fun s => s.dv) ↔ v ∈ S'.flatMap (fun s => s.dv)) :
+    ∀ x : Nat → Bool, sweepA (fun _ => true) S x = sweepA (fun _ => true) S' x := by
+  intro x
+  rw [← sweep_toStream (fun _ => true) S, ← sweep_toStream (fun _ => true) S']
+  apply sweep_equiv_of_factor_perm hS hS'
+  · rw [toStream_fst, toStream_fst]
+    exact hp
+  · intro v
+    rw [toStream_dv, toStream_dv]
+    exact hd v
+
+/-- Collapse transfer across a gate-stream reorder. -/
+theorem collapse_reorder_gates {S S' : List SF}
+    {T : List (((Nat → Bool) → Bool) × List Nat)} {q : Nat}
+    (hc : Collapse (toStream S) T q)
+    (hS : SweepInv (toStream S)) (hS' : SweepInv (toStream S'))
+    (hp : (S.map (fun s => s.f)).Perm (S'.map (fun s => s.f)))
+    (hd : ∀ v, v ∈ S.flatMap (fun s => s.dv) ↔ v ∈ S'.flatMap (fun s => s.dv)) :
+    Collapse (toStream S') T q :=
+  collapse_reorder hc hS hS'
+    (by rw [toStream_fst, toStream_fst]; exact hp)
+    (fun v => by rw [toStream_dv, toStream_dv]; exact hd v)
+
+#print axioms sweep_equiv_of_factor_perm
+#print axioms sweep_perm_of_perm
+#print axioms collapse_reorder
+#print axioms sweepA_reorder
+#print axioms collapse_reorder_gates
+
+#print axioms projectCost_polylog_bound
+#print axioms polylog_width_to_log
+#print axioms prefixWidths_bounded
+#print axioms prefixWidths_length
+#print axioms prefixWidths_cost_le
+#print axioms collapse_schedule_cost_bound
+#print axioms collapse_preserves_factor_sat
+#print axioms exists_polylogSchedules_of_sweepFamily
+#print axioms sweepFamily_polytime
+#print axioms sweepFamily_decision_polytime
+#print axioms scheduleCost_le
+#print axioms log2_width_cost
+#print axioms polyLogSchedules_polytime
+#print axioms consolidation_decision_polytime
+
 #print axioms upd
 #print axioms elim_spec
 #print axioms elimList_spec
