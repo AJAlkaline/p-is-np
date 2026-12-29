@@ -1,0 +1,39 @@
+{
+  "target": [
+    -3,
+    4,
+    6
+  ],
+  "other_redundant_clause": [
+    3,
+    10,
+    -11
+  ],
+  "runs": [
+    {
+      "budget": 800,
+      "derivations": 800,
+      "budget_exhausted": true,
+      "witness": null,
+      "witness_clause": null,
+      "proof_derived_clauses": null
+    },
+    {
+      "budget": 3200,
+      "derivations": 3200,
+      "budget_exhausted": true,
+      "witness": null,
+      "witness_clause": null,
+      "proof_derived_clauses": null
+    }
+  ],
+  "certificate_found": false,
+  "rup_removed_after_target": [
+    [
+      3,
+      10,
+      -11
+    ]
+  ],
+  "remaining_after_target_and_rup": 30
+}

@@ -1,0 +1,810 @@
+{
+  "second_clause_count": 28,
+  "rows": [
+    {
+      "target": 1,
+      "raw_new": 10,
+      "raw_total": 30,
+      "exact_removed": [
+        [
+          -2,
+          6,
+          7,
+          -12
+        ],
+        [
+          4,
+          8,
+          -9,
+          -12
+        ],
+        [
+          -2,
+          -5,
+          7,
+          -8,
+          -11
+        ],
+        [
+          4,
+          -5,
+          -8,
+          -11,
+          -12
+        ]
+      ],
+      "exact_new": 6,
+      "exact_total": 26,
+      "exact_qualifies": true,
+      "certificates": [
+        {
+          "clause": [
+            -2,
+            6,
+            7,
+            -12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            4,
+            8,
+            -9,
+            -12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -2,
+            -5,
+            7,
+            -8,
+            -11
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            4,
+            -5,
+            -8,
+            -11,
+            -12
+          ],
+          "method": "RUP"
+        }
+      ],
+      "certified_new": 6,
+      "certified_total": 26,
+      "certified_qualifies": true
+    },
+    {
+      "target": 2,
+      "raw_new": 11,
+      "raw_total": 30,
+      "exact_removed": [
+        [
+          6,
+          8,
+          -9
+        ],
+        [
+          5,
+          6,
+          -9,
+          12
+        ],
+        [
+          -1,
+          -5,
+          -7,
+          -8,
+          9
+        ],
+        [
+          5,
+          6,
+          -7,
+          -9,
+          -11
+        ]
+      ],
+      "exact_new": 7,
+      "exact_total": 26,
+      "exact_qualifies": true,
+      "certificates": [
+        {
+          "clause": [
+            6,
+            8,
+            -9
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -1,
+            -5,
+            -7,
+            -8,
+            9
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            5,
+            6,
+            -7,
+            -9,
+            -11
+          ],
+          "method": "RUP"
+        }
+      ],
+      "certified_new": 8,
+      "certified_total": 27,
+      "certified_qualifies": false
+    },
+    {
+      "target": 4,
+      "raw_new": 8,
+      "raw_total": 29,
+      "exact_removed": [
+        [
+          -6,
+          -8,
+          11,
+          12
+        ],
+        [
+          -5,
+          7,
+          -9,
+          -12
+        ],
+        [
+          -1,
+          5,
+          11,
+          -12
+        ]
+      ],
+      "exact_new": 5,
+      "exact_total": 26,
+      "exact_qualifies": true,
+      "certificates": [
+        {
+          "clause": [
+            -6,
+            -8,
+            11,
+            12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -5,
+            7,
+            -9,
+            -12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -1,
+            5,
+            11,
+            -12
+          ],
+          "method": "RUP"
+        }
+      ],
+      "certified_new": 5,
+      "certified_total": 26,
+      "certified_qualifies": true
+    },
+    {
+      "target": 5,
+      "raw_new": 14,
+      "raw_total": 33,
+      "exact_removed": [
+        [
+          1,
+          -2,
+          -8,
+          -11
+        ],
+        [
+          1,
+          -2,
+          9,
+          -11
+        ],
+        [
+          2,
+          4,
+          -9,
+          12
+        ],
+        [
+          1,
+          -2,
+          4,
+          -9,
+          -11
+        ],
+        [
+          1,
+          2,
+          -7,
+          -8,
+          -11
+        ],
+        [
+          2,
+          4,
+          -7,
+          -9,
+          -11
+        ]
+      ],
+      "exact_new": 8,
+      "exact_total": 27,
+      "exact_qualifies": false
+    },
+    {
+      "target": 6,
+      "raw_new": 10,
+      "raw_total": 31,
+      "exact_removed": [
+        [
+          -4,
+          8,
+          10,
+          11
+        ],
+        [
+          -2,
+          -9,
+          11,
+          -12
+        ],
+        [
+          -2,
+          7,
+          -9,
+          -10
+        ],
+        [
+          1,
+          -5,
+          10,
+          -12
+        ],
+        [
+          8,
+          10,
+          11,
+          -12
+        ]
+      ],
+      "exact_new": 5,
+      "exact_total": 26,
+      "exact_qualifies": true,
+      "certificates": [
+        {
+          "clause": [
+            -4,
+            8,
+            10,
+            11
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -2,
+            -9,
+            11,
+            -12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -2,
+            7,
+            -9,
+            -10
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            1,
+            -5,
+            10,
+            -12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            8,
+            10,
+            11,
+            -12
+          ],
+          "method": "RUP"
+        }
+      ],
+      "certified_new": 5,
+      "certified_total": 26,
+      "certified_qualifies": true
+    },
+    {
+      "target": 7,
+      "raw_new": 12,
+      "raw_total": 31,
+      "exact_removed": [
+        [
+          5,
+          -8,
+          -10
+        ],
+        [
+          5,
+          -6,
+          -10
+        ],
+        [
+          -4,
+          5,
+          -10,
+          -12
+        ],
+        [
+          -4,
+          8,
+          11,
+          -12
+        ]
+      ],
+      "exact_new": 8,
+      "exact_total": 27,
+      "exact_qualifies": false
+    },
+    {
+      "target": 8,
+      "raw_new": 11,
+      "raw_total": 31,
+      "exact_removed": [
+        [
+          -1,
+          2,
+          -7,
+          -9
+        ],
+        [
+          -1,
+          2,
+          -7,
+          11
+        ],
+        [
+          1,
+          7,
+          -9,
+          -10
+        ],
+        [
+          2,
+          4,
+          -9,
+          12
+        ],
+        [
+          1,
+          -5,
+          6,
+          10,
+          -11
+        ]
+      ],
+      "exact_new": 6,
+      "exact_total": 26,
+      "exact_qualifies": true,
+      "certificates": [
+        {
+          "clause": [
+            -1,
+            2,
+            -7,
+            -9
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -1,
+            2,
+            -7,
+            11
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            1,
+            7,
+            -9,
+            -10
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            2,
+            4,
+            -9,
+            12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            1,
+            -5,
+            6,
+            10,
+            -11
+          ],
+          "method": "RUP"
+        }
+      ],
+      "certified_new": 6,
+      "certified_total": 26,
+      "certified_qualifies": true
+    },
+    {
+      "target": 9,
+      "raw_new": 13,
+      "raw_total": 33,
+      "exact_removed": [
+        [
+          -2,
+          4,
+          -5
+        ],
+        [
+          -2,
+          6,
+          -11,
+          12
+        ],
+        [
+          -1,
+          -2,
+          6,
+          12
+        ],
+        [
+          -1,
+          4,
+          -5,
+          12
+        ],
+        [
+          1,
+          -4,
+          8,
+          10
+        ],
+        [
+          1,
+          8,
+          -11,
+          12
+        ],
+        [
+          2,
+          -4,
+          8,
+          10
+        ]
+      ],
+      "exact_new": 6,
+      "exact_total": 26,
+      "exact_qualifies": true,
+      "certificates": [
+        {
+          "clause": [
+            -2,
+            6,
+            -11,
+            12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -1,
+            -2,
+            6,
+            12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -1,
+            4,
+            -5,
+            12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            1,
+            -4,
+            8,
+            10
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            1,
+            8,
+            -11,
+            12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            2,
+            -4,
+            8,
+            10
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            4,
+            -5,
+            -11,
+            12
+          ],
+          "method": "RUP"
+        }
+      ],
+      "certified_new": 6,
+      "certified_total": 26,
+      "certified_qualifies": true
+    },
+    {
+      "target": 10,
+      "raw_new": 8,
+      "raw_total": 29,
+      "exact_removed": [
+        [
+          -4,
+          -6,
+          7,
+          9
+        ],
+        [
+          2,
+          6,
+          -7,
+          8
+        ],
+        [
+          5,
+          6,
+          -7,
+          8
+        ]
+      ],
+      "exact_new": 5,
+      "exact_total": 26,
+      "exact_qualifies": true,
+      "certificates": [
+        {
+          "clause": [
+            -4,
+            -6,
+            7,
+            9
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            2,
+            6,
+            -7,
+            8
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            5,
+            6,
+            -7,
+            8
+          ],
+          "method": "RUP"
+        }
+      ],
+      "certified_new": 5,
+      "certified_total": 26,
+      "certified_qualifies": true
+    },
+    {
+      "target": 11,
+      "raw_new": 11,
+      "raw_total": 31,
+      "exact_removed": [
+        [
+          -7,
+          8,
+          9,
+          12
+        ],
+        [
+          -4,
+          -6,
+          9,
+          12
+        ],
+        [
+          -4,
+          5,
+          9,
+          12
+        ],
+        [
+          2,
+          -4,
+          5,
+          -7
+        ],
+        [
+          2,
+          5,
+          -7,
+          8
+        ],
+        [
+          1,
+          -5,
+          -6,
+          -8,
+          -12
+        ]
+      ],
+      "exact_new": 5,
+      "exact_total": 25,
+      "exact_qualifies": true,
+      "certificates": [
+        {
+          "clause": [
+            -4,
+            -6,
+            9,
+            12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            -4,
+            5,
+            9,
+            12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            2,
+            -4,
+            5,
+            -7
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            2,
+            5,
+            -7,
+            8
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            1,
+            -5,
+            -6,
+            -8,
+            -12
+          ],
+          "method": "RUP"
+        },
+        {
+          "clause": [
+            1,
+            -2,
+            5,
+            -7,
+            8
+          ],
+          "method": "RUP"
+        }
+      ],
+      "certified_new": 5,
+      "certified_total": 25,
+      "certified_qualifies": true
+    },
+    {
+      "target": 12,
+      "raw_new": 12,
+      "raw_total": 32,
+      "exact_removed": [
+        [
+          -4,
+          7,
+          9,
+          -11
+        ],
+        [
+          -1,
+          -6,
+          9,
+          11
+        ],
+        [
+          -1,
+          2,
+          4,
+          5
+        ]
+      ],
+      "exact_new": 9,
+      "exact_total": 29,
+      "exact_qualifies": false
+    }
+  ],
+  "minimum_exact_new": 5,
+  "exact_qualifying_targets": [
+    1,
+    2,
+    4,
+    6,
+    8,
+    9,
+    10,
+    11
+  ],
+  "certified_qualifying_targets": [
+    1,
+    4,
+    6,
+    8,
+    9,
+    10,
+    11
+  ]
+}

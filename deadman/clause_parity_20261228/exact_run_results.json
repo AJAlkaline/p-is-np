@@ -1,0 +1,12 @@
+{
+  "status": "ABORTED",
+  "steps": 1,
+  "removed": 4,
+  "new_counts": [
+    6
+  ],
+  "totals": [
+    32,
+    30
+  ]
+}

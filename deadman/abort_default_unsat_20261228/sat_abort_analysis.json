@@ -1,0 +1,155 @@
+{
+  "ground_truth": "SAT",
+  "initial_variables": 65,
+  "initial_exact_3cnf_clauses": 88,
+  "independent_witness_verification": true,
+  "solver_status": "ABORTED",
+  "steps_completed": 50,
+  "remaining_variable_count": 15,
+  "abort_residual_variables": [
+    2,
+    3,
+    4,
+    5,
+    7,
+    8,
+    9,
+    10,
+    12,
+    13,
+    14,
+    15,
+    18,
+    19,
+    20
+  ],
+  "abort_residual_clauses": 39,
+  "abort_residual_width": 4,
+  "minimum_raw_new": 11,
+  "minimum_rup_new": 11,
+  "minimum_combined_new": 11,
+  "qualifying_targets": [],
+  "rows": [
+    {
+      "target": 2,
+      "raw_new": 11,
+      "rup_new": 11,
+      "combined_new": 11,
+      "combined_total": 43,
+      "qualifies": false
+    },
+    {
+      "target": 3,
+      "raw_new": 11,
+      "rup_new": 11,
+      "combined_new": 11,
+      "combined_total": 43,
+      "qualifies": false
+    },
+    {
+      "target": 4,
+      "raw_new": 11,
+      "rup_new": 11,
+      "combined_new": 11,
+      "combined_total": 43,
+      "qualifies": false
+    },
+    {
+      "target": 5,
+      "raw_new": 14,
+      "rup_new": 14,
+      "combined_new": 14,
+      "combined_total": 45,
+      "qualifies": false
+    },
+    {
+      "target": 7,
+      "raw_new": 15,
+      "rup_new": 15,
+      "combined_new": 15,
+      "combined_total": 46,
+      "qualifies": false
+    },
+    {
+      "target": 8,
+      "raw_new": 15,
+      "rup_new": 15,
+      "combined_new": 15,
+      "combined_total": 46,
+      "qualifies": false
+    },
+    {
+      "target": 9,
+      "raw_new": 14,
+      "rup_new": 14,
+      "combined_new": 14,
+      "combined_total": 45,
+      "qualifies": false
+    },
+    {
+      "target": 10,
+      "raw_new": 15,
+      "rup_new": 15,
+      "combined_new": 15,
+      "combined_total": 46,
+      "qualifies": false
+    },
+    {
+      "target": 12,
+      "raw_new": 15,
+      "rup_new": 15,
+      "combined_new": 15,
+      "combined_total": 46,
+      "qualifies": false
+    },
+    {
+      "target": 13,
+      "raw_new": 14,
+      "rup_new": 14,
+      "combined_new": 14,
+      "combined_total": 45,
+      "qualifies": false
+    },
+    {
+      "target": 14,
+      "raw_new": 15,
+      "rup_new": 15,
+      "combined_new": 15,
+      "combined_total": 46,
+      "qualifies": false
+    },
+    {
+      "target": 15,
+      "raw_new": 15,
+      "rup_new": 15,
+      "combined_new": 15,
+      "combined_total": 46,
+      "qualifies": false
+    },
+    {
+      "target": 18,
+      "raw_new": 11,
+      "rup_new": 11,
+      "combined_new": 11,
+      "combined_total": 43,
+      "qualifies": false
+    },
+    {
+      "target": 19,
+      "raw_new": 11,
+      "rup_new": 11,
+      "combined_new": 11,
+      "combined_total": 43,
+      "qualifies": false
+    },
+    {
+      "target": 20,
+      "raw_new": 11,
+      "rup_new": 11,
+      "combined_new": 11,
+      "combined_total": 43,
+      "qualifies": false
+    }
+  ],
+  "false_unsat_if_aborted_is_defaulted_to_unsat": true
+}
