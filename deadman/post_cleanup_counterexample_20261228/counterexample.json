@@ -1,0 +1,1143 @@
+{
+  "summary": {
+    "holes": 4,
+    "nvars": 65,
+    "clauses": 90,
+    "status": "ABORTED",
+    "steps": 50,
+    "max_new": 4,
+    "max_total": 90
+  },
+  "ground_truth": "UNSAT by pigeonhole principle",
+  "clauses": [
+    [
+      1,
+      2,
+      21
+    ],
+    [
+      -21,
+      3,
+      4
+    ],
+    [
+      5,
+      6,
+      22
+    ],
+    [
+      -22,
+      7,
+      8
+    ],
+    [
+      9,
+      10,
+      23
+    ],
+    [
+      -23,
+      11,
+      12
+    ],
+    [
+      13,
+      14,
+      24
+    ],
+    [
+      -24,
+      15,
+      16
+    ],
+    [
+      17,
+      18,
+      25
+    ],
+    [
+      -25,
+      19,
+      20
+    ],
+    [
+      -1,
+      -5,
+      26
+    ],
+    [
+      -1,
+      -5,
+      -26
+    ],
+    [
+      -1,
+      -9,
+      27
+    ],
+    [
+      -1,
+      -9,
+      -27
+    ],
+    [
+      -1,
+      -13,
+      28
+    ],
+    [
+      -1,
+      -13,
+      -28
+    ],
+    [
+      -1,
+      -17,
+      29
+    ],
+    [
+      -1,
+      -17,
+      -29
+    ],
+    [
+      -5,
+      -9,
+      30
+    ],
+    [
+      -5,
+      -9,
+      -30
+    ],
+    [
+      -5,
+      -13,
+      31
+    ],
+    [
+      -5,
+      -13,
+      -31
+    ],
+    [
+      -5,
+      -17,
+      32
+    ],
+    [
+      -5,
+      -17,
+      -32
+    ],
+    [
+      -9,
+      -13,
+      33
+    ],
+    [
+      -9,
+      -13,
+      -33
+    ],
+    [
+      -9,
+      -17,
+      34
+    ],
+    [
+      -9,
+      -17,
+      -34
+    ],
+    [
+      -13,
+      -17,
+      35
+    ],
+    [
+      -13,
+      -17,
+      -35
+    ],
+    [
+      -2,
+      -6,
+      36
+    ],
+    [
+      -2,
+      -6,
+      -36
+    ],
+    [
+      -2,
+      -10,
+      37
+    ],
+    [
+      -2,
+      -10,
+      -37
+    ],
+    [
+      -2,
+      -14,
+      38
+    ],
+    [
+      -2,
+      -14,
+      -38
+    ],
+    [
+      -2,
+      -18,
+      39
+    ],
+    [
+      -2,
+      -18,
+      -39
+    ],
+    [
+      -6,
+      -10,
+      40
+    ],
+    [
+      -6,
+      -10,
+      -40
+    ],
+    [
+      -6,
+      -14,
+      41
+    ],
+    [
+      -6,
+      -14,
+      -41
+    ],
+    [
+      -6,
+      -18,
+      42
+    ],
+    [
+      -6,
+      -18,
+      -42
+    ],
+    [
+      -10,
+      -14,
+      43
+    ],
+    [
+      -10,
+      -14,
+      -43
+    ],
+    [
+      -10,
+      -18,
+      44
+    ],
+    [
+      -10,
+      -18,
+      -44
+    ],
+    [
+      -14,
+      -18,
+      45
+    ],
+    [
+      -14,
+      -18,
+      -45
+    ],
+    [
+      -3,
+      -7,
+      46
+    ],
+    [
+      -3,
+      -7,
+      -46
+    ],
+    [
+      -3,
+      -11,
+      47
+    ],
+    [
+      -3,
+      -11,
+      -47
+    ],
+    [
+      -3,
+      -15,
+      48
+    ],
+    [
+      -3,
+      -15,
+      -48
+    ],
+    [
+      -3,
+      -19,
+      49
+    ],
+    [
+      -3,
+      -19,
+      -49
+    ],
+    [
+      -7,
+      -11,
+      50
+    ],
+    [
+      -7,
+      -11,
+      -50
+    ],
+    [
+      -7,
+      -15,
+      51
+    ],
+    [
+      -7,
+      -15,
+      -51
+    ],
+    [
+      -7,
+      -19,
+      52
+    ],
+    [
+      -7,
+      -19,
+      -52
+    ],
+    [
+      -11,
+      -15,
+      53
+    ],
+    [
+      -11,
+      -15,
+      -53
+    ],
+    [
+      -11,
+      -19,
+      54
+    ],
+    [
+      -11,
+      -19,
+      -54
+    ],
+    [
+      -15,
+      -19,
+      55
+    ],
+    [
+      -15,
+      -19,
+      -55
+    ],
+    [
+      -4,
+      -8,
+      56
+    ],
+    [
+      -4,
+      -8,
+      -56
+    ],
+    [
+      -4,
+      -12,
+      57
+    ],
+    [
+      -4,
+      -12,
+      -57
+    ],
+    [
+      -4,
+      -16,
+      58
+    ],
+    [
+      -4,
+      -16,
+      -58
+    ],
+    [
+      -4,
+      -20,
+      59
+    ],
+    [
+      -4,
+      -20,
+      -59
+    ],
+    [
+      -8,
+      -12,
+      60
+    ],
+    [
+      -8,
+      -12,
+      -60
+    ],
+    [
+      -8,
+      -16,
+      61
+    ],
+    [
+      -8,
+      -16,
+      -61
+    ],
+    [
+      -8,
+      -20,
+      62
+    ],
+    [
+      -8,
+      -20,
+      -62
+    ],
+    [
+      -12,
+      -16,
+      63
+    ],
+    [
+      -12,
+      -16,
+      -63
+    ],
+    [
+      -12,
+      -20,
+      64
+    ],
+    [
+      -12,
+      -20,
+      -64
+    ],
+    [
+      -16,
+      -20,
+      65
+    ],
+    [
+      -16,
+      -20,
+      -65
+    ]
+  ],
+  "result": {
+    "status": "ABORTED",
+    "reason": "no candidate after RUP and width-3 post-cleanup",
+    "steps": 50,
+    "remaining": [
+      2,
+      3,
+      4,
+      5,
+      7,
+      8,
+      9,
+      10,
+      12,
+      13,
+      14,
+      15,
+      18,
+      19,
+      20
+    ],
+    "residual": [
+      [
+        -15,
+        -19
+      ],
+      [
+        -14,
+        -18
+      ],
+      [
+        -12,
+        -20
+      ],
+      [
+        -10,
+        -18
+      ],
+      [
+        -10,
+        -14
+      ],
+      [
+        -9,
+        -13
+      ],
+      [
+        -8,
+        -20
+      ],
+      [
+        -8,
+        -12
+      ],
+      [
+        -7,
+        -19
+      ],
+      [
+        -7,
+        -15
+      ],
+      [
+        -5,
+        -13
+      ],
+      [
+        -5,
+        -9
+      ],
+      [
+        -4,
+        -20
+      ],
+      [
+        -4,
+        -12
+      ],
+      [
+        -4,
+        -8
+      ],
+      [
+        -3,
+        -19
+      ],
+      [
+        -3,
+        -15
+      ],
+      [
+        -3,
+        -7
+      ],
+      [
+        -2,
+        -18
+      ],
+      [
+        -2,
+        -14
+      ],
+      [
+        -2,
+        -10
+      ],
+      [
+        -13,
+        18,
+        19,
+        20
+      ],
+      [
+        -12,
+        13,
+        14,
+        15
+      ],
+      [
+        -9,
+        18,
+        19,
+        20
+      ],
+      [
+        -8,
+        13,
+        14,
+        15
+      ],
+      [
+        -7,
+        9,
+        10,
+        12
+      ],
+      [
+        -5,
+        18,
+        19,
+        20
+      ],
+      [
+        -4,
+        13,
+        14,
+        15
+      ],
+      [
+        -3,
+        9,
+        10,
+        12
+      ],
+      [
+        -2,
+        5,
+        7,
+        8
+      ],
+      [
+        2,
+        3,
+        4,
+        -13
+      ],
+      [
+        2,
+        3,
+        4,
+        -9
+      ],
+      [
+        2,
+        3,
+        4,
+        -5
+      ],
+      [
+        5,
+        7,
+        8,
+        -18
+      ],
+      [
+        5,
+        7,
+        8,
+        -14
+      ],
+      [
+        5,
+        7,
+        8,
+        -10
+      ],
+      [
+        9,
+        10,
+        12,
+        -19
+      ],
+      [
+        9,
+        10,
+        12,
+        -15
+      ],
+      [
+        13,
+        14,
+        15,
+        -20
+      ],
+      [
+        2,
+        3,
+        4,
+        18,
+        19,
+        20
+      ]
+    ],
+    "records": [
+      {
+        "target": 26,
+        "new": 1,
+        "total": 89,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 27,
+        "new": 1,
+        "total": 88,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 28,
+        "new": 1,
+        "total": 87,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 29,
+        "new": 1,
+        "total": 86,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 30,
+        "new": 1,
+        "total": 85,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 31,
+        "new": 1,
+        "total": 84,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 32,
+        "new": 1,
+        "total": 83,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 33,
+        "new": 1,
+        "total": 82,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 34,
+        "new": 1,
+        "total": 81,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 35,
+        "new": 1,
+        "total": 80,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 36,
+        "new": 1,
+        "total": 79,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 37,
+        "new": 1,
+        "total": 78,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 38,
+        "new": 1,
+        "total": 77,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 39,
+        "new": 1,
+        "total": 76,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 40,
+        "new": 1,
+        "total": 75,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 41,
+        "new": 1,
+        "total": 74,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 42,
+        "new": 1,
+        "total": 73,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 43,
+        "new": 1,
+        "total": 72,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 44,
+        "new": 1,
+        "total": 71,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 45,
+        "new": 1,
+        "total": 70,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 46,
+        "new": 1,
+        "total": 69,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 47,
+        "new": 1,
+        "total": 68,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 48,
+        "new": 1,
+        "total": 67,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 49,
+        "new": 1,
+        "total": 66,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 50,
+        "new": 1,
+        "total": 65,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 51,
+        "new": 1,
+        "total": 64,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 52,
+        "new": 1,
+        "total": 63,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 53,
+        "new": 1,
+        "total": 62,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 54,
+        "new": 1,
+        "total": 61,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 55,
+        "new": 1,
+        "total": 60,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 56,
+        "new": 1,
+        "total": 59,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 57,
+        "new": 1,
+        "total": 58,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 58,
+        "new": 1,
+        "total": 57,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 59,
+        "new": 1,
+        "total": 56,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 60,
+        "new": 1,
+        "total": 55,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 61,
+        "new": 1,
+        "total": 54,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 62,
+        "new": 1,
+        "total": 53,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 63,
+        "new": 1,
+        "total": 52,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 64,
+        "new": 1,
+        "total": 51,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 65,
+        "new": 1,
+        "total": 50,
+        "width": 3,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 21,
+        "new": 1,
+        "total": 49,
+        "width": 4,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 22,
+        "new": 1,
+        "total": 48,
+        "width": 4,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 23,
+        "new": 1,
+        "total": 47,
+        "width": 4,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 24,
+        "new": 1,
+        "total": 46,
+        "width": 4,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 25,
+        "new": 1,
+        "total": 45,
+        "width": 4,
+        "raw_new": 1,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 1,
+        "new": 4,
+        "total": 44,
+        "width": 4,
+        "raw_new": 4,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 6,
+        "new": 4,
+        "total": 43,
+        "width": 4,
+        "raw_new": 4,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 11,
+        "new": 4,
+        "total": 42,
+        "width": 4,
+        "raw_new": 4,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 16,
+        "new": 4,
+        "total": 41,
+        "width": 4,
+        "raw_new": 4,
+        "post_removals": 0,
+        "used_fallback": false
+      },
+      {
+        "target": 17,
+        "new": 4,
+        "total": 40,
+        "width": 6,
+        "raw_new": 4,
+        "post_removals": 0,
+        "used_fallback": false
+      }
+    ],
+    "max_new": 4,
+    "max_total": 90,
+    "max_width": 6
+  }
+}

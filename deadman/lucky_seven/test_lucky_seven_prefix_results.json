@@ -1,0 +1,101 @@
+{
+  "unique_model": {
+    "status": "SAT",
+    "states": 5,
+    "branches": 2
+  },
+  "parity_triangle": {
+    "status": "UNSAT",
+    "states": 3,
+    "branches": 1
+  },
+  "regular_obstruction": {
+    "status": "SAT",
+    "states": 6,
+    "branches": 4,
+    "max_clauses": 32
+  },
+  "G_4": {
+    "status": "SAT",
+    "states": 9
+  },
+  "G_8": {
+    "status": "SAT",
+    "states": 17
+  },
+  "G_12": {
+    "status": "SAT",
+    "states": 25
+  },
+  "wide_sat": {
+    "status": "SAT"
+  },
+  "small_random_arbitrary_cnf": {
+    "trials": 250,
+    "sat": 84,
+    "unsat": 166
+  },
+  "pigeonhole": [
+    {
+      "holes": 2,
+      "nvars": 15,
+      "clauses": 18,
+      "status": "UNSAT",
+      "states": 3,
+      "memo_hits": 0,
+      "branches": 1,
+      "max_clauses": 18,
+      "seconds": 0.004
+    },
+    {
+      "holes": 3,
+      "nvars": 30,
+      "clauses": 40,
+      "status": "UNSAT",
+      "states": 11,
+      "memo_hits": 0,
+      "branches": 5,
+      "max_clauses": 40,
+      "seconds": 0.033
+    },
+    {
+      "holes": 4,
+      "nvars": 65,
+      "clauses": 90,
+      "status": "UNSAT",
+      "states": 69,
+      "memo_hits": 6,
+      "branches": 37,
+      "max_clauses": 90,
+      "seconds": 0.528
+    }
+  ],
+  "pigeonhole_relaxed": {
+    "status": "SAT",
+    "states": 61,
+    "branches": 32,
+    "max_clauses": 88
+  },
+  "seven_n_xor": [
+    {
+      "n": 28,
+      "clauses": 196,
+      "status": "UNSAT",
+      "states": 63,
+      "memo_hits": 0,
+      "branches": 31,
+      "max_clauses": 196,
+      "seconds": 0.894
+    },
+    {
+      "n": 32,
+      "clauses": 224,
+      "status": "UNSAT",
+      "states": 63,
+      "memo_hits": 0,
+      "branches": 31,
+      "max_clauses": 224,
+      "seconds": 1.647
+    }
+  ]
+}

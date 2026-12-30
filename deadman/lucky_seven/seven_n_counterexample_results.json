@@ -1,0 +1,604 @@
+{
+  "family": "linear XOR3 exact-3CNF with 4G = 7N clauses",
+  "cases": [
+    {
+      "n": 28,
+      "clauses": 196,
+      "limit_7N": 196,
+      "linear": true,
+      "units": 0,
+      "pure_literals": 0,
+      "block_both_sat": true,
+      "initial_rup_total": 196,
+      "initial_combined_total": 196,
+      "minimum_rup_total": 198,
+      "minimum_combined_total": 198,
+      "best_targets": [
+        19
+      ],
+      "all_targets_exceed_7N": true,
+      "all_rup_exceed_7N": true,
+      "min_target_row": {
+        "raw_total": 256,
+        "rup_total": 198,
+        "combined_total": 198,
+        "rup_removed": 58,
+        "combined_removed": 58,
+        "occurrences": 20,
+        "new_after_combined": 22
+      },
+      "rows": {
+        "1": {
+          "raw_total": 292,
+          "rup_total": 228,
+          "combined_total": 228,
+          "rup_removed": 64,
+          "combined_removed": 64,
+          "occurrences": 24,
+          "new_after_combined": 56
+        },
+        "2": {
+          "raw_total": 292,
+          "rup_total": 207,
+          "combined_total": 207,
+          "rup_removed": 85,
+          "combined_removed": 85,
+          "occurrences": 24,
+          "new_after_combined": 35
+        },
+        "3": {
+          "raw_total": 292,
+          "rup_total": 202,
+          "combined_total": 202,
+          "rup_removed": 90,
+          "combined_removed": 90,
+          "occurrences": 24,
+          "new_after_combined": 30
+        },
+        "4": {
+          "raw_total": 292,
+          "rup_total": 210,
+          "combined_total": 210,
+          "rup_removed": 82,
+          "combined_removed": 82,
+          "occurrences": 24,
+          "new_after_combined": 38
+        },
+        "5": {
+          "raw_total": 292,
+          "rup_total": 234,
+          "combined_total": 234,
+          "rup_removed": 58,
+          "combined_removed": 58,
+          "occurrences": 24,
+          "new_after_combined": 62
+        },
+        "6": {
+          "raw_total": 292,
+          "rup_total": 232,
+          "combined_total": 232,
+          "rup_removed": 60,
+          "combined_removed": 60,
+          "occurrences": 24,
+          "new_after_combined": 60
+        },
+        "7": {
+          "raw_total": 292,
+          "rup_total": 232,
+          "combined_total": 232,
+          "rup_removed": 60,
+          "combined_removed": 60,
+          "occurrences": 24,
+          "new_after_combined": 60
+        },
+        "8": {
+          "raw_total": 256,
+          "rup_total": 216,
+          "combined_total": 216,
+          "rup_removed": 40,
+          "combined_removed": 40,
+          "occurrences": 20,
+          "new_after_combined": 40
+        },
+        "9": {
+          "raw_total": 256,
+          "rup_total": 226,
+          "combined_total": 226,
+          "rup_removed": 30,
+          "combined_removed": 30,
+          "occurrences": 20,
+          "new_after_combined": 50
+        },
+        "10": {
+          "raw_total": 256,
+          "rup_total": 234,
+          "combined_total": 234,
+          "rup_removed": 22,
+          "combined_removed": 22,
+          "occurrences": 20,
+          "new_after_combined": 58
+        },
+        "11": {
+          "raw_total": 256,
+          "rup_total": 208,
+          "combined_total": 208,
+          "rup_removed": 48,
+          "combined_removed": 48,
+          "occurrences": 20,
+          "new_after_combined": 32
+        },
+        "12": {
+          "raw_total": 256,
+          "rup_total": 210,
+          "combined_total": 210,
+          "rup_removed": 46,
+          "combined_removed": 46,
+          "occurrences": 20,
+          "new_after_combined": 34
+        },
+        "13": {
+          "raw_total": 256,
+          "rup_total": 208,
+          "combined_total": 208,
+          "rup_removed": 48,
+          "combined_removed": 48,
+          "occurrences": 20,
+          "new_after_combined": 32
+        },
+        "14": {
+          "raw_total": 256,
+          "rup_total": 222,
+          "combined_total": 222,
+          "rup_removed": 34,
+          "combined_removed": 34,
+          "occurrences": 20,
+          "new_after_combined": 46
+        },
+        "15": {
+          "raw_total": 256,
+          "rup_total": 224,
+          "combined_total": 224,
+          "rup_removed": 32,
+          "combined_removed": 32,
+          "occurrences": 20,
+          "new_after_combined": 48
+        },
+        "16": {
+          "raw_total": 256,
+          "rup_total": 216,
+          "combined_total": 216,
+          "rup_removed": 40,
+          "combined_removed": 40,
+          "occurrences": 20,
+          "new_after_combined": 40
+        },
+        "17": {
+          "raw_total": 256,
+          "rup_total": 240,
+          "combined_total": 240,
+          "rup_removed": 16,
+          "combined_removed": 16,
+          "occurrences": 20,
+          "new_after_combined": 64
+        },
+        "18": {
+          "raw_total": 256,
+          "rup_total": 218,
+          "combined_total": 218,
+          "rup_removed": 38,
+          "combined_removed": 38,
+          "occurrences": 20,
+          "new_after_combined": 42
+        },
+        "19": {
+          "raw_total": 256,
+          "rup_total": 198,
+          "combined_total": 198,
+          "rup_removed": 58,
+          "combined_removed": 58,
+          "occurrences": 20,
+          "new_after_combined": 22
+        },
+        "20": {
+          "raw_total": 256,
+          "rup_total": 218,
+          "combined_total": 218,
+          "rup_removed": 38,
+          "combined_removed": 38,
+          "occurrences": 20,
+          "new_after_combined": 42
+        },
+        "21": {
+          "raw_total": 256,
+          "rup_total": 232,
+          "combined_total": 232,
+          "rup_removed": 24,
+          "combined_removed": 24,
+          "occurrences": 20,
+          "new_after_combined": 56
+        },
+        "22": {
+          "raw_total": 256,
+          "rup_total": 206,
+          "combined_total": 206,
+          "rup_removed": 50,
+          "combined_removed": 50,
+          "occurrences": 20,
+          "new_after_combined": 30
+        },
+        "23": {
+          "raw_total": 256,
+          "rup_total": 224,
+          "combined_total": 224,
+          "rup_removed": 32,
+          "combined_removed": 32,
+          "occurrences": 20,
+          "new_after_combined": 48
+        },
+        "24": {
+          "raw_total": 256,
+          "rup_total": 212,
+          "combined_total": 212,
+          "rup_removed": 44,
+          "combined_removed": 44,
+          "occurrences": 20,
+          "new_after_combined": 36
+        },
+        "25": {
+          "raw_total": 256,
+          "rup_total": 208,
+          "combined_total": 208,
+          "rup_removed": 48,
+          "combined_removed": 48,
+          "occurrences": 20,
+          "new_after_combined": 32
+        },
+        "26": {
+          "raw_total": 256,
+          "rup_total": 232,
+          "combined_total": 232,
+          "rup_removed": 24,
+          "combined_removed": 24,
+          "occurrences": 20,
+          "new_after_combined": 56
+        },
+        "27": {
+          "raw_total": 256,
+          "rup_total": 216,
+          "combined_total": 216,
+          "rup_removed": 40,
+          "combined_removed": 40,
+          "occurrences": 20,
+          "new_after_combined": 40
+        },
+        "28": {
+          "raw_total": 256,
+          "rup_total": 222,
+          "combined_total": 222,
+          "rup_removed": 34,
+          "combined_removed": 34,
+          "occurrences": 20,
+          "new_after_combined": 46
+        }
+      }
+    },
+    {
+      "n": 32,
+      "clauses": 224,
+      "limit_7N": 224,
+      "linear": true,
+      "units": 0,
+      "pure_literals": 0,
+      "block_both_sat": true,
+      "initial_rup_total": 224,
+      "initial_combined_total": 224,
+      "minimum_rup_total": 238,
+      "minimum_combined_total": 238,
+      "best_targets": [
+        13,
+        25
+      ],
+      "all_targets_exceed_7N": true,
+      "all_rup_exceed_7N": true,
+      "min_target_row": {
+        "raw_total": 284,
+        "rup_total": 238,
+        "combined_total": 238,
+        "rup_removed": 46,
+        "combined_removed": 46,
+        "occurrences": 20,
+        "new_after_combined": 34
+      },
+      "rows": {
+        "1": {
+          "raw_total": 320,
+          "rup_total": 268,
+          "combined_total": 268,
+          "rup_removed": 52,
+          "combined_removed": 52,
+          "occurrences": 24,
+          "new_after_combined": 68
+        },
+        "2": {
+          "raw_total": 320,
+          "rup_total": 274,
+          "combined_total": 274,
+          "rup_removed": 46,
+          "combined_removed": 46,
+          "occurrences": 24,
+          "new_after_combined": 74
+        },
+        "3": {
+          "raw_total": 320,
+          "rup_total": 266,
+          "combined_total": 266,
+          "rup_removed": 54,
+          "combined_removed": 54,
+          "occurrences": 24,
+          "new_after_combined": 66
+        },
+        "4": {
+          "raw_total": 320,
+          "rup_total": 272,
+          "combined_total": 272,
+          "rup_removed": 48,
+          "combined_removed": 48,
+          "occurrences": 24,
+          "new_after_combined": 72
+        },
+        "5": {
+          "raw_total": 320,
+          "rup_total": 288,
+          "combined_total": 288,
+          "rup_removed": 32,
+          "combined_removed": 32,
+          "occurrences": 24,
+          "new_after_combined": 88
+        },
+        "6": {
+          "raw_total": 320,
+          "rup_total": 268,
+          "combined_total": 268,
+          "rup_removed": 52,
+          "combined_removed": 52,
+          "occurrences": 24,
+          "new_after_combined": 68
+        },
+        "7": {
+          "raw_total": 320,
+          "rup_total": 278,
+          "combined_total": 278,
+          "rup_removed": 42,
+          "combined_removed": 42,
+          "occurrences": 24,
+          "new_after_combined": 78
+        },
+        "8": {
+          "raw_total": 320,
+          "rup_total": 268,
+          "combined_total": 268,
+          "rup_removed": 52,
+          "combined_removed": 52,
+          "occurrences": 24,
+          "new_after_combined": 68
+        },
+        "9": {
+          "raw_total": 284,
+          "rup_total": 256,
+          "combined_total": 256,
+          "rup_removed": 28,
+          "combined_removed": 28,
+          "occurrences": 20,
+          "new_after_combined": 52
+        },
+        "10": {
+          "raw_total": 284,
+          "rup_total": 260,
+          "combined_total": 260,
+          "rup_removed": 24,
+          "combined_removed": 24,
+          "occurrences": 20,
+          "new_after_combined": 56
+        },
+        "11": {
+          "raw_total": 284,
+          "rup_total": 244,
+          "combined_total": 244,
+          "rup_removed": 40,
+          "combined_removed": 40,
+          "occurrences": 20,
+          "new_after_combined": 40
+        },
+        "12": {
+          "raw_total": 284,
+          "rup_total": 258,
+          "combined_total": 258,
+          "rup_removed": 26,
+          "combined_removed": 26,
+          "occurrences": 20,
+          "new_after_combined": 54
+        },
+        "13": {
+          "raw_total": 284,
+          "rup_total": 238,
+          "combined_total": 238,
+          "rup_removed": 46,
+          "combined_removed": 46,
+          "occurrences": 20,
+          "new_after_combined": 34
+        },
+        "14": {
+          "raw_total": 284,
+          "rup_total": 256,
+          "combined_total": 256,
+          "rup_removed": 28,
+          "combined_removed": 28,
+          "occurrences": 20,
+          "new_after_combined": 52
+        },
+        "15": {
+          "raw_total": 284,
+          "rup_total": 244,
+          "combined_total": 244,
+          "rup_removed": 40,
+          "combined_removed": 40,
+          "occurrences": 20,
+          "new_after_combined": 40
+        },
+        "16": {
+          "raw_total": 284,
+          "rup_total": 258,
+          "combined_total": 258,
+          "rup_removed": 26,
+          "combined_removed": 26,
+          "occurrences": 20,
+          "new_after_combined": 54
+        },
+        "17": {
+          "raw_total": 284,
+          "rup_total": 250,
+          "combined_total": 250,
+          "rup_removed": 34,
+          "combined_removed": 34,
+          "occurrences": 20,
+          "new_after_combined": 46
+        },
+        "18": {
+          "raw_total": 284,
+          "rup_total": 258,
+          "combined_total": 258,
+          "rup_removed": 26,
+          "combined_removed": 26,
+          "occurrences": 20,
+          "new_after_combined": 54
+        },
+        "19": {
+          "raw_total": 284,
+          "rup_total": 252,
+          "combined_total": 252,
+          "rup_removed": 32,
+          "combined_removed": 32,
+          "occurrences": 20,
+          "new_after_combined": 48
+        },
+        "20": {
+          "raw_total": 284,
+          "rup_total": 260,
+          "combined_total": 260,
+          "rup_removed": 24,
+          "combined_removed": 24,
+          "occurrences": 20,
+          "new_after_combined": 56
+        },
+        "21": {
+          "raw_total": 284,
+          "rup_total": 260,
+          "combined_total": 260,
+          "rup_removed": 24,
+          "combined_removed": 24,
+          "occurrences": 20,
+          "new_after_combined": 56
+        },
+        "22": {
+          "raw_total": 284,
+          "rup_total": 260,
+          "combined_total": 260,
+          "rup_removed": 24,
+          "combined_removed": 24,
+          "occurrences": 20,
+          "new_after_combined": 56
+        },
+        "23": {
+          "raw_total": 284,
+          "rup_total": 244,
+          "combined_total": 244,
+          "rup_removed": 40,
+          "combined_removed": 40,
+          "occurrences": 20,
+          "new_after_combined": 40
+        },
+        "24": {
+          "raw_total": 284,
+          "rup_total": 256,
+          "combined_total": 256,
+          "rup_removed": 28,
+          "combined_removed": 28,
+          "occurrences": 20,
+          "new_after_combined": 52
+        },
+        "25": {
+          "raw_total": 284,
+          "rup_total": 238,
+          "combined_total": 238,
+          "rup_removed": 46,
+          "combined_removed": 46,
+          "occurrences": 20,
+          "new_after_combined": 34
+        },
+        "26": {
+          "raw_total": 284,
+          "rup_total": 242,
+          "combined_total": 242,
+          "rup_removed": 42,
+          "combined_removed": 42,
+          "occurrences": 20,
+          "new_after_combined": 38
+        },
+        "27": {
+          "raw_total": 284,
+          "rup_total": 260,
+          "combined_total": 260,
+          "rup_removed": 24,
+          "combined_removed": 24,
+          "occurrences": 20,
+          "new_after_combined": 56
+        },
+        "28": {
+          "raw_total": 284,
+          "rup_total": 244,
+          "combined_total": 244,
+          "rup_removed": 40,
+          "combined_removed": 40,
+          "occurrences": 20,
+          "new_after_combined": 40
+        },
+        "29": {
+          "raw_total": 284,
+          "rup_total": 258,
+          "combined_total": 258,
+          "rup_removed": 26,
+          "combined_removed": 26,
+          "occurrences": 20,
+          "new_after_combined": 54
+        },
+        "30": {
+          "raw_total": 284,
+          "rup_total": 252,
+          "combined_total": 252,
+          "rup_removed": 32,
+          "combined_removed": 32,
+          "occurrences": 20,
+          "new_after_combined": 48
+        },
+        "31": {
+          "raw_total": 284,
+          "rup_total": 284,
+          "combined_total": 284,
+          "rup_removed": 0,
+          "combined_removed": 0,
+          "occurrences": 20,
+          "new_after_combined": 80
+        },
+        "32": {
+          "raw_total": 284,
+          "rup_total": 252,
+          "combined_total": 252,
+          "rup_removed": 32,
+          "combined_removed": 32,
+          "occurrences": 20,
+          "new_after_combined": 48
+        }
+      }
+    }
+  ]
+}

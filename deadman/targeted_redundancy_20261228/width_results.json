@@ -1,0 +1,15 @@
+[
+  {
+    "width": 3,
+    "budget": 20000,
+    "derivations": 303,
+    "exhausted": false,
+    "witness": 287,
+    "witness_clause": [
+      -3,
+      4,
+      6
+    ],
+    "proof_derived_clauses": 43
+  }
+]

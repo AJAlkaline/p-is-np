@@ -1,0 +1,157 @@
+{
+  "tested": [
+    {
+      "nvars": 20,
+      "trial": 0,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 4,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 1,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 6,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 2,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 6,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 3,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 4,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 4,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 5,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 5,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 4,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 6,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 7,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 7,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 5,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 8,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 6,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 9,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 3,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 10,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 4,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 11,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 5,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 12,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 3,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 13,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 3,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 14,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 7,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 15,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 4,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 16,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 6,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 17,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 5,
+      "max_total": 60
+    },
+    {
+      "nvars": 20,
+      "trial": 18,
+      "status": "SAT",
+      "steps": 20,
+      "max_new": 4,
+      "max_total": 60
+    }
+  ],
+  "counterexample": null
+}

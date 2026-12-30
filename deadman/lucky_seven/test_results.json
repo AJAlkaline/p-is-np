@@ -1,0 +1,121 @@
+{
+  "unique_model": {
+    "status": "SAT",
+    "method": "certified_seven_new"
+  },
+  "parity_triangle": {
+    "status": "UNSAT",
+    "method": "certified_block_unsat"
+  },
+  "regular_obstruction": {
+    "seed": 20261233,
+    "status": "SAT",
+    "method": "certified_seven_new",
+    "steps": 10,
+    "max_new": 5,
+    "max_total": 32
+  },
+  "wide_clause_arbitrary_cnf": {
+    "sat_case": "SAT",
+    "unsat_case": "UNSAT"
+  },
+  "small_random_arbitrary_cnf": {
+    "trials": 350,
+    "sat": 114,
+    "unsat": 236,
+    "certified": 350,
+    "fallback": 0
+  },
+  "exact3_corpus": {
+    "instances": 200,
+    "SAT": 195,
+    "UNSAT": 5,
+    "certified": 200,
+    "fallback": 0,
+    "relaxed_steps": 0,
+    "max_new": 4,
+    "max_total": 16
+  },
+  "pigeonhole": [
+    {
+      "holes": 2,
+      "nvars": 15,
+      "clauses": 18,
+      "status": "UNSAT",
+      "method": "certified_unit_conflict",
+      "certified": true,
+      "steps": 12,
+      "max_new": 2,
+      "max_total": 18,
+      "relaxed_steps": 0,
+      "fallback": null,
+      "seconds": 0.033
+    },
+    {
+      "holes": 3,
+      "nvars": 30,
+      "clauses": 40,
+      "status": "UNSAT",
+      "method": "certified_block_unsat",
+      "certified": true,
+      "steps": 27,
+      "max_new": 6,
+      "max_total": 40,
+      "relaxed_steps": 0,
+      "fallback": null,
+      "seconds": 0.531
+    },
+    {
+      "holes": 4,
+      "nvars": 65,
+      "clauses": 90,
+      "status": "UNSAT",
+      "method": "certified_block_unsat",
+      "certified": true,
+      "steps": 62,
+      "max_new": 18,
+      "max_total": 90,
+      "relaxed_steps": 10,
+      "fallback": null,
+      "seconds": 13.536
+    }
+  ],
+  "pigeonhole_relaxed_sat": {
+    "nvars": 65,
+    "clauses": 88,
+    "status": "SAT",
+    "method": "certified_relaxed_bound",
+    "steps": 64,
+    "max_new": 16,
+    "max_total": 88,
+    "relaxed_steps": 8,
+    "fallback": null
+  },
+  "saved_abort_states": [
+    {
+      "case": "php_unsat",
+      "expected": "UNSAT",
+      "status": "UNSAT",
+      "method": "certified_block_unsat",
+      "steps": 62,
+      "max_new": 18,
+      "max_total": 90,
+      "relaxed_steps": 10,
+      "fallback": null
+    },
+    {
+      "case": "php_relaxed_sat",
+      "expected": "SAT",
+      "status": "SAT",
+      "method": "certified_relaxed_bound",
+      "steps": 64,
+      "max_new": 16,
+      "max_total": 88,
+      "relaxed_steps": 8,
+      "fallback": null
+    }
+  ],
+  "dimacs_round_trip": {
+    "status": "SAT"
+  }
+}
