@@ -125,7 +125,9 @@ release, add `FIX-<date>.md` and a new tag. History is the evidence.
   `corpus/README.md` §4. A bundle survives the repo being taken down; that is
   why it exists.
 * Patch: `lighthouse.patch` (`git format-patch main..lighthouse`), 1 file.
-  Apply with `git am` on a fresh clone of any of the above.
+  Apply with `git am --keep-cr` on a fresh clone of any of the above (the
+  `--keep-cr` preserves the CRs that several committed blobs carry; plain
+  `am` silently strips them and the tree will not match).
 * Mirrors: ⟨`…`⟩ — fill at least two, on different providers/jurisdictions.
 * Durable: IPFS CID ⟨`…`⟩; archive.org item ⟨`…`⟩; both filled at first release
   and never edited afterwards.
@@ -169,6 +171,7 @@ the result into `SWITCH.md` §9. A switch with no dry-run record is a wish.
 | 2026-12-11 | remote branch deleted, tags survived; branch restored + fresh beat | operator | **armed** — anchor moved to restoration beat; tags confirmed durable |
 | 2026-12-22 | Tier 1 intent marker; updated lighthouse branch shipped; onepiece kept sealed | operator | `intent-2026-12-22` pushed; branch `lighthouse` updated; mirrors refreshed |
 | 2026-12-22 | Tier 1.5 declared intent; consolidation implementation checkpoint; onepiece remains sealed | operator | `intent2-2026-12-22` pushed; `lighthouse` includes `STATUS.md`; mirrors refreshed |
+| 2026-12-22 | end-to-end switch validation: selftest 8/8, bundle clones verified, patch-mirror regenerated (CR-preserving, `am --keep-cr`) | operator | `lighthouse.patch` sha256 `38cb55ac…`; Run 4 deadman-tree equality holds |
 | ⟨`…`⟩ | dry run (continuity) | ⟨`…`⟩ | ⟨`…`⟩ |
 | ⟨`…`⟩ | first heartbeat tag | ⟨`…`⟩ | ⟨`…`⟩ |
 

@@ -258,10 +258,13 @@ bundle-sha256 | channels | signature`. Names are optional; fingerprints are not.
    (offline, different directory) → checks out `lighthouse`, same manifest count.
    *(passed: 37/37)*
 4. **Patch only** — clone of `main`, then
-   `git -c core.autocrlf=false am lighthouse.patch`.  The flag is load-bearing on
-   Windows: with the default `autocrlf=true`, `am` stores LF blobs but writes
-   CRLF into the worktree, so every second file fails its hash while `git status`
-   stays clean.  Expected: `deadman` tree hash equals the branch's, 37/37.
+   `git -c core.autocrlf=false am --keep-cr lighthouse.patch`.  Both flags are
+   load-bearing on Windows: with the default `autocrlf=true`, `am` stores LF
+   blobs but writes CRLF into the worktree, so every second file fails its
+   hash while `git status` stays clean; and without `--keep-cr`, `am`'s
+   mailinfo strips the CRs that several committed blobs carry, so the
+   `deadman` tree differs from the branch's.  Expected: `deadman` tree hash
+   equals the branch's.
    *(passed; this route caught both the CRLF blobs and the autocrlf interaction —
    see `RELEASE.md`)*
 5. **Negative timer** — pretend to miss one heartbeat: let the clock pass 96 h
