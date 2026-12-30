@@ -1,3 +1,7 @@
+> Real-corpus audit: `REAL_CORPUS.md`.  Engine dispatch: `hybrid.py` --
+> `python -m rfc6979lab.hybrid table|frontier|explain|run`; alpha probe:
+> `fixedpoint.py`.  See `analysis/MEASUREMENTS.md` section 9.
+
 **Easy mode:** don't memorise anything below.  From `F:\TheOnePiece`:
 
 ```

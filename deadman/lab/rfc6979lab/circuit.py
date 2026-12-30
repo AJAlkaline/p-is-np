@@ -36,6 +36,7 @@ def build(meta, public, truth, *, core="rfc6979", rounds=64,
     full_lits = []
     sign_lits = []
     counter_lits = []
+    out_lits = []
     for i in range(m):
         z = as_int(public[i]["z"])
         z_bits = [(z >> (255 - j)) & 1 for j in range(256)]
@@ -60,6 +61,7 @@ def build(meta, public, truth, *, core="rfc6979", rounds=64,
         counter_lits.append(c_lits)
         out, prev = nonce_cnf(c, d_lits, z_bits, rounds=rounds, core=core,
                               index=idx, return_prev=True, extra_bytes=extra)
+        out_lits.append(out)
         if mask_bits and mask_mode == "filter":
             for p in prev:
                 c.add_clause(_top_bits(p, mask_bits))   # rejected: not all zero
@@ -79,7 +81,7 @@ def build(meta, public, truth, *, core="rfc6979", rounds=64,
 
     return {"cnf": c, "d_lits": d_lits, "leak_lits": leak_lits,
             "full_lits": full_lits, "sign_lits": sign_lits,
-            "counter_lits": counter_lits,
+            "counter_lits": counter_lits, "out_lits": out_lits,
             "m": m, "core": core, "rounds": rounds,
             "mask_bits": mask_bits, "mask_mode": mask_mode}
 
@@ -95,12 +97,40 @@ def solve_cadical(c, *, time_limit=None):
     return sat, model, time.time() - t0
 
 
-def solve_jacsat(c, *, budget=1 << 30):
-    """Use the live solver from workspace_backup/p-is-np-enhanced."""
+def _solver_dir():
+    """Locate the bundled Skeleton Key directory ("deadman/skeleton_key",
+    formerly deadman/solver: jacsat, unified_sat, anf_lift, gate_lift).
+
+    The lab is usable both as deadman/lab/rfc6979lab and from a copied-out
+    tree; walk up to the first directory that actually contains the solver
+    instead of hard-coding a path relative to one checkout layout.  The old
+    `solver` name is still accepted for copied-out trees.
+    """
     import os
+    here = os.path.dirname(os.path.abspath(__file__))
+    env = os.environ.get("RFC6979_SOLVER_DIR")
+    if env and os.path.isfile(os.path.join(env, "jacsat.py")):
+        return env
+    p = here
+    for _ in range(8):
+        for name in ("skeleton_key", "solver"):
+            for rel in (name, os.path.join("deadman", name)):
+                cand = os.path.join(p, rel)
+                if (os.path.isfile(os.path.join(cand, "jacsat.py")) and
+                        os.path.isfile(os.path.join(cand, "unified_sat.py"))):
+                    return cand
+        parent = os.path.dirname(p)
+        if parent == p:
+            break
+        p = parent
+    raise ImportError("cannot locate deadman/skeleton_key (the Skeleton Key) "
+                      "next to %s" % here)
+
+
+def solve_jacsat(c, *, budget=1 << 30):
+    """Use the live Skeleton Key solver from deadman/skeleton_key/."""
     import sys
-    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        "workspace_backup", "p-is-np-enhanced")
+    root = _solver_dir()
     if root not in sys.path:
         sys.path.insert(0, root)
     import jacsat  # noqa: E402
@@ -124,7 +154,7 @@ def solve_jacsat(c, *, budget=1 << 30):
 
 def solve_unified(c, *, max_window_bits=None, max_chunks=None, use_lift=True,
                   max_lift_cols=None, max_lift_rows=None):
-    """Unified GF(2)+truth-table solver from workspace_backup/unified_sat.py.
+    """Unified GF(2)+truth-table solver from deadman/skeleton_key/unified_sat.py.
 
     Caps are RESOURCE caps, not "2^bits" magic:
       * max_lift_cols  = number of monomials (= dense GF(2) columns) kept;
@@ -136,11 +166,10 @@ def solve_unified(c, *, max_window_bits=None, max_chunks=None, use_lift=True,
     """
     import os
     import sys
-    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        "workspace_backup")
+    root = _solver_dir()
     if root not in sys.path:
         sys.path.insert(0, root)
-    import jacsat  # workspace_backup/jacsat.py
+    import jacsat  # deadman/skeleton_key/jacsat.py
     from unified_sat import solve_unified as _solve, SearchBudgetExceeded
 
     if max_lift_cols is None:
@@ -407,6 +436,7 @@ def build_signed(meta, public, truth, *, core="rfc6979", rounds=64,
             _fix(c, d_lits[j], (prefix >> (top_n - 1 - j)) & 1)
     leak_lits, sign_lits, eqs = [], [], []
     counter_lits = []
+    out_lits = []
     for i in range(m):
         z = as_int(public[i]["z"])
         rr = as_int(public[i]["r"])
@@ -433,6 +463,7 @@ def build_signed(meta, public, truth, *, core="rfc6979", rounds=64,
         counter_lits.append(c_lits)
         out, prev = nonce_cnf(c, d_lits, z_bits, rounds=rounds, core=core,
                               index=idx, return_prev=True, extra_bytes=extra)
+        out_lits.append(out)
         if mask_bits and mask_mode == "filter":
             for p in prev:
                 c.add_clause(_top_bits(p, mask_bits))   # rejected: not all zero
@@ -453,5 +484,5 @@ def build_signed(meta, public, truth, *, core="rfc6979", rounds=64,
             eqs.append(eq)
     return {"cnf": c, "d_lits": d_lits, "leak_lits": leak_lits,
             "sign_lits": sign_lits, "counter_lits": counter_lits,
-            "eqs": eqs, "m": m, "core": core,
+            "eqs": eqs, "out_lits": out_lits, "m": m, "core": core,
             "rounds": rounds, "mask_bits": mask_bits, "mask_mode": mask_mode}
