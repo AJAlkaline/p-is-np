@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "unlimited_sword"
+version = "0.1.0"
+description = "Hybrid Coppersmith shift-row + Hensel + PB/F2 solver for ARX-style Boolean circuits"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+fast = ["fpylll"]
+
+[tool.setuptools.packages.find]
+include = ["unlimited_sword*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

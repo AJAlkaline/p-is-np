@@ -1,0 +1,17 @@
+{
+  "status": "ABORTED_MEMORY_GUARD",
+  "rounds": 64,
+  "mode": "standard",
+  "phase_at_exit": "solver_initialization",
+  "returncode": 1,
+  "external_budget_seconds": 190.0,
+  "solver_budget_seconds": 80.0,
+  "elapsed_seconds": 70.73603979998734,
+  "memory_guard_enabled": true,
+  "memory_reserve_bytes": 1073741824,
+  "minimum_available_physical_memory_bytes": 1025773568,
+  "log_file": "full_round_solver.log",
+  "log_tail": "BUILD_START rounds=64\nBUILD_DONE nvars=1039925 clauses=6613368 seconds=34.018\n",
+  "worker_result": null,
+  "full_round_key_recovered": false
+}

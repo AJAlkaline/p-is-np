@@ -1,0 +1,10 @@
+{
+  "division_cases": 209,
+  "private_bits_per_case": 256,
+  "accepted_recovery": "RECOVERED_AND_VERIFIED",
+  "wrong_nonce_sign": "MODEL_REJECTED_BY_PUBLIC_GATE",
+  "contradictory_cnf_shortcut_rejected": true,
+  "fallback_random_cases": 50,
+  "all_fallback_verdicts_match_brute_force": true,
+  "all_returned_models_verified": true
+}

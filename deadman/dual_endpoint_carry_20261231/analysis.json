@@ -1,0 +1,269 @@
+{
+  "zero_round": {
+    "rounds": 0,
+    "status": "ABORTED_TIME_LIMIT",
+    "consistency_checks": "PASS",
+    "variables": 110062,
+    "clauses": 621505,
+    "clauses_streamed": 1810,
+    "input_fraction_percent": 0.2912285500518902,
+    "eliminations": 223,
+    "targeted_attempts": 222,
+    "branch_probe_calls": 444,
+    "targeted_outcomes": {
+      "no_effect": 222
+    },
+    "active_clauses": 13684,
+    "generated_clauses": 37740,
+    "raw_steps_over_seven": 110,
+    "over_seven_cleanup_successes": 0,
+    "max_raw_new": 666,
+    "strict_7N": 770434,
+    "minimum_available_physical_memory_bytes": 2050121728,
+    "worker_reaped": true,
+    "key_recovered": false
+  },
+  "full_round": {
+    "rounds": 64,
+    "status": "ABORTED_TIME_LIMIT",
+    "consistency_checks": "PASS",
+    "variables": 1040181,
+    "clauses": 6613880,
+    "clauses_streamed": 1983,
+    "input_fraction_percent": 0.029982400648333504,
+    "eliminations": 273,
+    "targeted_attempts": 272,
+    "branch_probe_calls": 544,
+    "targeted_outcomes": {
+      "common_forced_literals": 1,
+      "no_effect": 271
+    },
+    "active_clauses": 19930,
+    "generated_clauses": 56440,
+    "raw_steps_over_seven": 135,
+    "over_seven_cleanup_successes": 0,
+    "max_raw_new": 816,
+    "strict_7N": 7281267,
+    "minimum_available_physical_memory_bytes": 1488977920,
+    "worker_reaped": true,
+    "key_recovered": false
+  },
+  "common_literal_events": [
+    {
+      "event": "targeted_probe",
+      "clause_index": 1035,
+      "var": 1040180,
+      "adder_role": "sum",
+      "gate": "xor",
+      "occurrence_product": 9,
+      "probe_calls": 2,
+      "outcome": "common_forced_literals",
+      "forced_decision_delta": 0,
+      "common_decision_delta": 1,
+      "active_before": 1032,
+      "active_after": 1030,
+      "boundary_before": 1030,
+      "boundary_after": 1028,
+      "unsat": false
+    }
+  ],
+  "baseline_comparison": {
+    "note": "Dual endpoint aliases and targeted probing changed together; this is not an ablation.",
+    "no_target_final": {
+      "nvars": 1039925,
+      "clauses": 6613368,
+      "solve_seconds": 45.41806479997467,
+      "clauses_streamed": 2403,
+      "eliminations": 393,
+      "active_clauses": 40030,
+      "generated": 116620
+    },
+    "dual_targeted_final": {
+      "nvars": 1040181,
+      "clauses": 6613880,
+      "solve_seconds": 45.37374109996017,
+      "clauses_streamed": 1983,
+      "eliminations": 273,
+      "active_clauses": 19930,
+      "generated": 56440
+    },
+    "input_streamed_change_percent": -17.47815230961298,
+    "active_clause_change_percent": -50.212340744441676,
+    "matched_transition_metric_fields": [
+      "clause_index",
+      "registered_gate_kind",
+      "adder_role",
+      "raw_new",
+      "surviving_new_after_cleanup",
+      "active_before",
+      "active_after",
+      "net_active_delta",
+      "cumulative_generated_resolvents",
+      "unsat"
+    ],
+    "identical_transition_metrics_through_dual_endpoint": false,
+    "identical_transition_count": 269,
+    "first_different_transition": 2,
+    "transition_differences": [
+      {
+        "elimination": 2,
+        "different_fields": [
+          "active_before",
+          "active_after"
+        ],
+        "no_target": {
+          "clause_index": 1035,
+          "registered_gate_kind": "xor",
+          "adder_role": "sum",
+          "raw_new": 4,
+          "surviving_new_after_cleanup": 4,
+          "active_before": 1032,
+          "active_after": 1030,
+          "net_active_delta": -2,
+          "cumulative_generated_resolvents": 4,
+          "unsat": false
+        },
+        "dual_targeted": {
+          "clause_index": 1035,
+          "registered_gate_kind": "xor",
+          "adder_role": "sum",
+          "raw_new": 4,
+          "surviving_new_after_cleanup": 4,
+          "active_before": 1030,
+          "active_after": 1028,
+          "net_active_delta": -2,
+          "cumulative_generated_resolvents": 4,
+          "unsat": false
+        }
+      },
+      {
+        "elimination": 3,
+        "different_fields": [
+          "active_before",
+          "active_after"
+        ],
+        "no_target": {
+          "clause_index": 1038,
+          "registered_gate_kind": "and",
+          "adder_role": "carry",
+          "raw_new": 6,
+          "surviving_new_after_cleanup": 6,
+          "active_before": 1033,
+          "active_after": 1032,
+          "net_active_delta": -1,
+          "cumulative_generated_resolvents": 10,
+          "unsat": false
+        },
+        "dual_targeted": {
+          "clause_index": 1038,
+          "registered_gate_kind": "and",
+          "adder_role": "carry",
+          "raw_new": 6,
+          "surviving_new_after_cleanup": 6,
+          "active_before": 1031,
+          "active_after": 1030,
+          "net_active_delta": -1,
+          "cumulative_generated_resolvents": 10,
+          "unsat": false
+        }
+      },
+      {
+        "elimination": 4,
+        "different_fields": [
+          "active_before",
+          "active_after"
+        ],
+        "no_target": {
+          "clause_index": 1042,
+          "registered_gate_kind": "xor",
+          "adder_role": "sum",
+          "raw_new": 4,
+          "surviving_new_after_cleanup": 4,
+          "active_before": 1036,
+          "active_after": 1034,
+          "net_active_delta": -2,
+          "cumulative_generated_resolvents": 14,
+          "unsat": false
+        },
+        "dual_targeted": {
+          "clause_index": 1042,
+          "registered_gate_kind": "xor",
+          "adder_role": "sum",
+          "raw_new": 4,
+          "surviving_new_after_cleanup": 4,
+          "active_before": 1034,
+          "active_after": 1032,
+          "net_active_delta": -2,
+          "cumulative_generated_resolvents": 14,
+          "unsat": false
+        }
+      },
+      {
+        "elimination": 5,
+        "different_fields": [
+          "active_before",
+          "net_active_delta"
+        ],
+        "no_target": {
+          "clause_index": 1045,
+          "registered_gate_kind": "and",
+          "adder_role": "carry",
+          "raw_new": 12,
+          "surviving_new_after_cleanup": 12,
+          "active_before": 1037,
+          "active_after": 1036,
+          "net_active_delta": -1,
+          "cumulative_generated_resolvents": 26,
+          "unsat": false
+        },
+        "dual_targeted": {
+          "clause_index": 1045,
+          "registered_gate_kind": "and",
+          "adder_role": "carry",
+          "raw_new": 12,
+          "surviving_new_after_cleanup": 12,
+          "active_before": 1035,
+          "active_after": 1036,
+          "net_active_delta": 1,
+          "cumulative_generated_resolvents": 26,
+          "unsat": false
+        }
+      }
+    ],
+    "no_target_at_same_elimination_count": {
+      "event": "elimination",
+      "elimination": 273,
+      "clause_index": 1983,
+      "var": 1039653,
+      "registered_gate_kind": "and",
+      "adder_role": "carry",
+      "raw_new": 816,
+      "surviving_new_after_cleanup": 816,
+      "cleanup_attempted_for_over_limit": true,
+      "cleanup_active_delta": 0,
+      "active_before": 19661,
+      "active_after": 19930,
+      "net_active_delta": 269,
+      "cumulative_generated_resolvents": 56440,
+      "unsat": false
+    },
+    "no_target_latest_elimination_at_or_before_dual_clause_index": {
+      "event": "elimination",
+      "elimination": 273,
+      "clause_index": 1983,
+      "var": 1039653,
+      "registered_gate_kind": "and",
+      "adder_role": "carry",
+      "raw_new": 816,
+      "surviving_new_after_cleanup": 816,
+      "cleanup_attempted_for_over_limit": true,
+      "cleanup_active_delta": 0,
+      "active_before": 19661,
+      "active_after": 19930,
+      "net_active_delta": 269,
+      "cumulative_generated_resolvents": 56440,
+      "unsat": false
+    }
+  },
+  "bound_conclusion": "Observed-prefix accounting only; no seven-clause, completed 7N, or polynomial-time result."
+}

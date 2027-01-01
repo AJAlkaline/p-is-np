@@ -1,0 +1,1 @@
+rounds=0 vars=110070 clauses=627462 cut=2500 mode=sound (build 1.6s)

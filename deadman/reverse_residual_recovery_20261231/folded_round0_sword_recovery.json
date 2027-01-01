@@ -1,0 +1,28 @@
+{
+  "status": "ABORTED",
+  "method": "public zero-round nonce fold + ReverseSwordOfOrigin arithmetic solve",
+  "rounds": 0,
+  "planted_witness_supplied_to_solver": false,
+  "elapsed_seconds": 365.2794902001042,
+  "attempts": [
+    {
+      "k_eff": "0xa827999ced9eba14f1bbcdc8953fd4e8443949fc6c15a2307e0f66ac6f833464",
+      "status": "ABORTED",
+      "nvars": 37658,
+      "clauses": 207470,
+      "solve_seconds": 363.3675448000431,
+      "steps": 951,
+      "max_total": 207470,
+      "eliminations": 691,
+      "recursive": {
+        "time_limit": 360.0,
+        "branches": 0,
+        "branch_unsat": 0,
+        "branch_aborts": 0,
+        "max_depth": 0,
+        "gate_eliminations": 475
+      }
+    }
+  ],
+  "general_rounds_claim": false
+}

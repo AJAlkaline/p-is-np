@@ -1,0 +1,18 @@
+{
+  "rounds": 64,
+  "nvars": 1039925,
+  "clauses": 6613368,
+  "literal_occurrences": 23273226,
+  "size_only_build_seconds": 12.817598600056954,
+  "clauses_materialized": false,
+  "gates_materialized": false,
+  "rough_minimal_clause_container_bytes": 503627472,
+  "rough_minimal_clause_container_gib": 0.4690396338701248,
+  "storage_estimate_excludes": [
+    "literal integer objects",
+    "gate metadata",
+    "solver occurrence indices",
+    "residual clauses and hash tables",
+    "allocator overhead"
+  ]
+}

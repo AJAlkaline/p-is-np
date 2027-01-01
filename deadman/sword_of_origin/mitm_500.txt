@@ -1,0 +1,2 @@
+rounds=0 vars=110070 clauses=627462 cut=500 mode=sound (build 1.5s)
+F done t=2.5 idx=500 active=500 bnd=113 dec=0 asg=0 unsat=False

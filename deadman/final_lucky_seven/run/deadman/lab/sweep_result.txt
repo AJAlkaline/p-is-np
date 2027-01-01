@@ -1,0 +1,88 @@
+=== streaming last-use sweep width: rounds=9 05:27:06 ===
+rounds=9 pass1: 442821 vars, 1582019 clauses, d=256 (2.9s)
+  internal vars to eliminate: 442564; boundary d-bits: 256
+  pass2 (9.5s): MAX_LIVE=1122 (nond=1090) MAX_SCOPE=1058 at=(726668, 178897, 32)
+  peak_live_at=(592834, 157255, 1122, 32)
+  final alive factors=1 scope=32 (d=32, other=0) factor arity min/med/max=(32, 32, 32)
+  snap k=200000: live=548 (d=32, o=516) curmaxfactor=477 first_seen[min/med/max]=0/152623/200000
+  snap k=400000: live=867 (d=32, o=835) curmaxfactor=800 first_seen[min/med/max]=0/309775/400000
+  snap k=600000: live=1092 (d=32, o=1060) curmaxfactor=675 first_seen[min/med/max]=0/521535/599997
+  snap k=800000: live=822 (d=32, o=790) curmaxfactor=802 first_seen[min/med/max]=0/731322/799998
+  snap k=1000000: live=899 (d=32, o=867) curmaxfactor=864 first_seen[min/med/max]=0/902542/1000000
+  snap k=1200000: live=899 (d=32, o=867) curmaxfactor=867 first_seen[min/med/max]=0/1142710/1199999
+  snap k=1400000: live=700 (d=32, o=668) curmaxfactor=699 first_seen[min/med/max]=0/1311370/1399997
+  peak rss ~ 132 MB, total 12.6s
+=== done ===
+=== streaming last-use sweep width: rounds=16 05:27:19 ===
+rounds=16 pass1: 777874 vars, 2779998 clauses, d=256 (5.3s)
+  internal vars to eliminate: 777617; boundary d-bits: 256
+  pass2 (15.9s): MAX_LIVE=1346 (nond=1090) MAX_SCOPE=1282 at=(1333989, 332755, 256)
+  peak_live_at=(1077205, 292743, 1346, 256)
+  final alive factors=1 scope=256 (d=256, other=0) factor arity min/med/max=(256, 256, 256)
+  snap k=300000: live=555 (d=256, o=299) curmaxfactor=512 first_seen[min/med/max]=0/269903/299999
+  snap k=600000: live=1029 (d=256, o=773) curmaxfactor=516 first_seen[min/med/max]=0/443556/599997
+  snap k=900000: live=867 (d=256, o=611) curmaxfactor=610 first_seen[min/med/max]=0/338551/899998
+  snap k=1200000: live=1091 (d=256, o=835) curmaxfactor=1016 first_seen[min/med/max]=0/895149/1200000
+  snap k=1500000: live=1141 (d=256, o=885) curmaxfactor=1088 first_seen[min/med/max]=0/1338604/1499998
+  snap k=1800000: live=1164 (d=256, o=908) curmaxfactor=1120 first_seen[min/med/max]=0/1626954/1799999
+  snap k=2100000: live=1123 (d=256, o=867) curmaxfactor=1122 first_seen[min/med/max]=0/1912921/2099998
+  snap k=2400000: live=1089 (d=256, o=833) curmaxfactor=1088 first_seen[min/med/max]=0/2302435/2399998
+  snap k=2700000: live=807 (d=256, o=551) curmaxfactor=768 first_seen[min/med/max]=0/2619164/2699998
+  peak rss ~ 231 MB, total 21.6s
+=== done ===
+=== streaming last-use sweep width: rounds=1 07:01:09 ===
+rounds=1 pass1: 25317 vars, 89855 clauses, d=256 (0.2s)
+  internal vars to eliminate: 25060; boundary d-bits: 256
+  pass2 (0.5s): MAX_LIVE=222 (nond=214) MAX_SCOPE=198 at=(45030, 12392, 8)
+  peak_live_at=(24994, 7228, 222, 8)
+  final alive factors=1 scope=8 (d=8, other=0) factor arity min/med/max=(8, 8, 8)
+  peak rss ~ 21 MB, total 0.7s
+=== done ===
+=== streaming last-use sweep width: rounds=2 07:01:10 ===
+rounds=2 pass1: 87594 vars, 312944 clauses, d=256 (0.6s)
+  internal vars to eliminate: 87337; boundary d-bits: 256
+  pass2 (1.9s): MAX_LIVE=554 (nond=546) MAX_SCOPE=519 at=(310130, 86823, 8)
+  peak_live_at=(128500, 36106, 554, 8)
+  final alive factors=1 scope=8 (d=8, other=0) factor arity min/med/max=(8, 8, 8)
+  peak rss ~ 35 MB, total 2.6s
+=== done ===
+=== streaming last-use sweep width: rounds=8 08:33:43 ===
+rounds=8 pass1: 393991 vars, 1407423 clauses, d=256 (2.8s)
+  internal vars to eliminate: 393734; boundary d-bits: 256
+  pass2 (8.6s): MAX_LIVE=1098 (nond=1090) MAX_SCOPE=1034 at=(635731, 155772, 8)
+  peak_live_at=(519241, 136672, 1098, 8)
+  final alive factors=1 scope=8 (d=8, other=0) factor arity min/med/max=(8, 8, 8)
+  peak rss ~ 125 MB, total 11.6s
+=== done ===
+=== streaming last-use sweep width: rounds=10 08:33:54 ===
+rounds=10 pass1: 490199 vars, 1751331 clauses, d=256 (3.8s)
+  internal vars to eliminate: 489942; boundary d-bits: 256
+  pass2 (11.6s): MAX_LIVE=1154 (nond=1090) MAX_SCOPE=1090 at=(812771, 200748, 64)
+  peak_live_at=(661615, 176510, 1154, 64)
+  final alive factors=1 scope=64 (d=64, other=0) factor arity min/med/max=(64, 64, 64)
+  peak rss ~ 141 MB, total 15.7s
+=== done ===
+=== streaming last-use sweep width: rounds=12 08:34:10 ===
+rounds=12 pass1: 586661 vars, 2096229 clauses, d=256 (4.1s)
+  internal vars to eliminate: 586404; boundary d-bits: 256
+  pass2 (14.6s): MAX_LIVE=1218 (nond=1090) MAX_SCOPE=1154 at=(989561, 245650, 128)
+  peak_live_at=(803423, 216174, 1218, 128)
+  final alive factors=1 scope=128 (d=128, other=0) factor arity min/med/max=(128, 128, 128)
+  peak rss ~ 158 MB, total 19.0s
+=== done ===
+=== streaming last-use sweep width: rounds=14 08:34:29 ===
+rounds=14 pass1: 682412 vars, 2438682 clauses, d=256 (5.5s)
+  internal vars to eliminate: 682155; boundary d-bits: 256
+  pass2 (17.5s): MAX_LIVE=1282 (nond=1090) MAX_SCOPE=1218 at=(1162506, 289423, 192)
+  peak_live_at=(941106, 254671, 1282, 192)
+  final alive factors=1 scope=192 (d=192, other=0) factor arity min/med/max=(192, 192, 192)
+  peak rss ~ 174 MB, total 23.5s
+=== done ===
+=== streaming last-use sweep width: rounds=64 08:35:26 ===
+rounds=64 pass1: 4177899 vars, 14943894 clauses, d=256 (34.0s)
+  internal vars to eliminate: 4177642; boundary d-bits: 256
+  pass2 (128.6s): MAX_LIVE=2882 (nond=2626) MAX_SCOPE=1570 at=(7646926, 2137351, 256)
+  peak_live_at=(6010449, 1671490, 2882, 256)
+  final alive factors=1 scope=256 (d=256, other=0) factor arity min/med/max=(256, 256, 256)
+  peak rss ~ 1065 MB, total 167.2s
+=== done ===

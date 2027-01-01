@@ -1,0 +1,19 @@
+{
+  "status": "ABORTED_MEMORY_GUARD",
+  "rounds": 64,
+  "method": "guarded symbolic-d/symbolic-nonce stream with targeted adder/carry probes",
+  "direction": "backward",
+  "phase_at_exit": "gate_indexing",
+  "returncode": 1,
+  "external_budget_seconds": 150.0,
+  "solver_budget_seconds": 45.0,
+  "target_probe_product_exclusive_threshold": 8,
+  "elapsed_seconds": 35.4770255999174,
+  "memory_reserve_bytes": 1073741824,
+  "minimum_available_physical_memory_bytes": 1063759872,
+  "log_file": "dual_r64.log",
+  "log_tail": "BUILD_START rounds=64 mode=dual_endpoint_targeted\nBUILD_DONE nvars=1040181 clauses=6613880 gates=1104815 nonce_inputs=256 d_inputs=256 alias_clauses=512 seconds=27.148\n",
+  "worker_result": null,
+  "key_recovered": false,
+  "worker_reaped": true
+}

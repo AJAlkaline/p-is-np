@@ -1,0 +1,1857 @@
+{
+  "status": "BOUNDARY_MEASURED_NO_FULL_ROUND9_RECOVERY",
+  "method": "exact_round9_compression_trace+word_dependency_probe+bounded_forward_bit_residual_leaves",
+  "rounds": 9,
+  "recovered_d": null,
+  "full_round9_recovery": false,
+  "planted_witness_supplied_to_public_search": false,
+  "projection": {
+    "rounds": 9,
+    "canonical_private_mask": "0xffffff00000000000000000000000000000000000000000000000000000000ff",
+    "canonical_formula": "(d & (0xffffff << 232)) | (d & 0xff)",
+    "private_bytes_expected": [
+      0,
+      1,
+      2,
+      31
+    ],
+    "random_full_to_canonical_cases": 64,
+    "random_full_to_canonical_matches": 64,
+    "all_projection_checks_passed": true,
+    "fresh_sensitivity_base_cases": 8,
+    "private_dependency_matches_expected_in_every_case": true,
+    "all_32_public_z_bytes_sensitive_in_every_case": true,
+    "direct_full_secret_bits": 32,
+    "direct_full_secret_candidates": 4294967296
+  },
+  "layout_and_reference_validation": {
+    "instrumented_compression_random_cases": 96,
+    "instrumented_compression_matches_reference": 96,
+    "first_inner_sha_random_cases": 64,
+    "first_inner_sha_digest_matches_reference": 64,
+    "word_layout_matches": 64,
+    "inner_compression_count": 3,
+    "compression_0": "64-byte ipad block; no d or z",
+    "compression_1": "V || 00 || d[0:31]; W[8] = 00 || d[0] || d[1] || d[2]",
+    "compression_2": "d[31] || z || padding; W[0] = d[31] || z[0] || z[1] || z[2]",
+    "x_bits": 24,
+    "y_bits": 8,
+    "all_reference_checks_passed": true
+  },
+  "word_dependency": {
+    "random_final_round_reconstruction_cases": 64,
+    "x_reconstructed_from_S1_word0_and_word4_matches": 64,
+    "direct_raw_x_word_exposures": 0,
+    "pre_round8_state_independent_of_x_cases": 64,
+    "final_round_T2_independent_of_x_cases": 64,
+    "x_late_W8_boundary_verified_for_all_24_bits": true,
+    "y_absent_from_S1_for_all_8_bits": true,
+    "S1_total_state_bits": 256,
+    "S1_x_dependent_word_indices": [
+      0,
+      4
+    ],
+    "S1_x_dependent_state_bits_before_bit_diffusion": 64,
+    "S1_fixed_word_indices": [
+      1,
+      2,
+      3,
+      5,
+      6,
+      7
+    ],
+    "x_recovery_given_full_S1_and_prestate": "x = ((S1[4]-Hin[4]-d8) mod 2^32 - T1_base) mod 2^32; word 0 gives the same T1 via a9-T2",
+    "block2_post_round0_state_order": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h"
+    ],
+    "x_sensitive_positions_after_block2_round0": [
+      0,
+      1,
+      4,
+      5
+    ],
+    "y_sensitive_positions_after_block2_round0": [
+      0,
+      4
+    ],
+    "x_y_overlap_positions_after_block2_round0": [
+      0,
+      4
+    ],
+    "x_y_separate_after_block2_round0": false,
+    "all_32_secret_bits_move_final_nonce": true,
+    "union_xor_masks": {
+      "x": {
+        "S1": [
+          "0x1ffffff",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0xffffff",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2": [
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        "nonce": [
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        "block2_round0": [
+          "0xffffffff",
+          "0x1ffffff",
+          "0x0",
+          "0x0",
+          "0xffffffff",
+          "0xffffff",
+          "0x0",
+          "0x0"
+        ]
+      },
+      "y": {
+        "S1": [
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2": [
+          "0xffffffff",
+          "0xfbffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        "nonce": [
+          "0xffffffff",
+          "0xffffbeff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff",
+          "0xffffffff"
+        ],
+        "block2_round0": [
+          "0xff000000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0xff000000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ]
+      }
+    },
+    "per_secret_bit": [
+      {
+        "secret_bit": "x[0]",
+        "integer_bit_index": 232,
+        "S1_xor_words": [
+          "0x3",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x1f",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xd0e7df7d",
+          "0xf786d44c",
+          "0x5114cb71",
+          "0xcd3ffb49",
+          "0x817d8fbe",
+          "0x622f8faf",
+          "0x684ae961",
+          "0xd775503f"
+        ],
+        "nonce_xor_words": [
+          "0xd44127f0",
+          "0x2084f1ef",
+          "0x2fe226f4",
+          "0x1a457281",
+          "0xe8a85220",
+          "0x94bc2d6e",
+          "0x7dfa014a",
+          "0xf9814ab6"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xc9a8118c",
+          "0x3",
+          "0x0",
+          "0x0",
+          "0x6e00696",
+          "0x1f",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 7,
+        "S2_changed_bits": 145,
+        "nonce_changed_bits": 118
+      },
+      {
+        "secret_bit": "x[1]",
+        "integer_bit_index": 233,
+        "S1_xor_words": [
+          "0x7e",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x2",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x6bc2cd6b",
+          "0xfeccc082",
+          "0xe60b4a26",
+          "0xe458a036",
+          "0xf39ebf4a",
+          "0x94ec8667",
+          "0x8061eae5",
+          "0xefa97cf0"
+        ],
+        "nonce_xor_words": [
+          "0xa4152f8d",
+          "0x59ec0717",
+          "0xb937c41c",
+          "0xd866469a",
+          "0xb964363c",
+          "0x3bbb3e8c",
+          "0x2719ec74",
+          "0xc09f0b1"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x9a502ed3",
+          "0x7e",
+          "0x0",
+          "0x0",
+          "0x1840071e",
+          "0x2",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 7,
+        "S2_changed_bits": 131,
+        "nonce_changed_bits": 125
+      },
+      {
+        "secret_bit": "x[2]",
+        "integer_bit_index": 234,
+        "S1_xor_words": [
+          "0x7c",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x4",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xbd9b498c",
+          "0xe04b003d",
+          "0x2654cea8",
+          "0xe1b39a34",
+          "0x2425dcd4",
+          "0x54c22051",
+          "0x2ff5be6e",
+          "0x214f412"
+        ],
+        "nonce_xor_words": [
+          "0x92b0f819",
+          "0x5b2ac1f1",
+          "0xdf4a2d3a",
+          "0xabf07236",
+          "0x9c080379",
+          "0x490601ef",
+          "0xc1ce77d5",
+          "0x13c55070"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x122011cf",
+          "0x7c",
+          "0x0",
+          "0x0",
+          "0x11800200",
+          "0x4",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 6,
+        "S2_changed_bits": 115,
+        "nonce_changed_bits": 121
+      },
+      {
+        "secret_bit": "x[3]",
+        "integer_bit_index": 235,
+        "S1_xor_words": [
+          "0x78",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x8",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x3ac2a4de",
+          "0xe84cc93d",
+          "0x274497d3",
+          "0x80ae5e2d",
+          "0xa220e9d7",
+          "0x3f71a510",
+          "0xc4a2ce0f",
+          "0xc86f5f36"
+        ],
+        "nonce_xor_words": [
+          "0xdbea928",
+          "0xf6a4867c",
+          "0xc9ebb8ad",
+          "0x7a5dc811",
+          "0x7c6368c9",
+          "0xf2ae391f",
+          "0x8a8461d4",
+          "0xfad99281"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xe54023d2",
+          "0x78",
+          "0x0",
+          "0x0",
+          "0x23000c18",
+          "0x8",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 5,
+        "S2_changed_bits": 127,
+        "nonce_changed_bits": 129
+      },
+      {
+        "secret_bit": "x[4]",
+        "integer_bit_index": 236,
+        "S1_xor_words": [
+          "0x70",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x70",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x767a4c2",
+          "0xa85b2f54",
+          "0xb62ba52e",
+          "0x4e59946",
+          "0x2916aa6c",
+          "0x74f539b6",
+          "0xa4bf40a9",
+          "0x160bfd5e"
+        ],
+        "nonce_xor_words": [
+          "0x2aed8fc3",
+          "0xa1cf3097",
+          "0xfb498664",
+          "0xa443d184",
+          "0xab6e2f80",
+          "0x466dc54c",
+          "0xb41af2ea",
+          "0x690613cd"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xdb80cfef",
+          "0x70",
+          "0x0",
+          "0x0",
+          "0x5600087f",
+          "0x70",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 6,
+        "S2_changed_bits": 126,
+        "nonce_changed_bits": 124
+      },
+      {
+        "secret_bit": "x[5]",
+        "integer_bit_index": 237,
+        "S1_xor_words": [
+          "0x60",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x60",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xcc7b38c7",
+          "0xbc32313b",
+          "0x4dae219e",
+          "0x58fcda7c",
+          "0x1343af19",
+          "0x4ff4ba5d",
+          "0x1479e272",
+          "0xfbec45f8"
+        ],
+        "nonce_xor_words": [
+          "0xe378073b",
+          "0xcc75020d",
+          "0x6b77760e",
+          "0x92dde1be",
+          "0x6ca72f6d",
+          "0x90774cb9",
+          "0x92136737",
+          "0xbe3ee022"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x9900f7eb",
+          "0x60",
+          "0x0",
+          "0x0",
+          "0x9400107f",
+          "0x60",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 4,
+        "S2_changed_bits": 139,
+        "nonce_changed_bits": 135
+      },
+      {
+        "secret_bit": "x[6]",
+        "integer_bit_index": 238,
+        "S1_xor_words": [
+          "0x40",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x40",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xba2f7be4",
+          "0x23fd4345",
+          "0x1a48a7c1",
+          "0x73e6f2cb",
+          "0x4fd65eb0",
+          "0xed50cd29",
+          "0xc18060ec",
+          "0xe54ab44f"
+        ],
+        "nonce_xor_words": [
+          "0x2da92964",
+          "0xf56e8d1",
+          "0x8c145e51",
+          "0xb37765cd",
+          "0xebb509b8",
+          "0xa7b37e13",
+          "0x78c40811",
+          "0x9f8fce2f"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x1a1f67d3",
+          "0x40",
+          "0x0",
+          "0x0",
+          "0x1800601f",
+          "0x40",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 2,
+        "S2_changed_bits": 131,
+        "nonce_changed_bits": 130
+      },
+      {
+        "secret_bit": "x[7]",
+        "integer_bit_index": 239,
+        "S1_xor_words": [
+          "0x80",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x180",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x84658475",
+          "0xcf6eb4ef",
+          "0x475e8f19",
+          "0xcb664584",
+          "0x8c018474",
+          "0x87e3f0d4",
+          "0xbb33def8",
+          "0x888db1f9"
+        ],
+        "nonce_xor_words": [
+          "0x1436122b",
+          "0x47fe7b28",
+          "0xc42c7d88",
+          "0x4ec9fbcc",
+          "0x51baadc",
+          "0xd4c0520",
+          "0xf6b01f1d",
+          "0x7410230b"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xf402c0e2",
+          "0x80",
+          "0x0",
+          "0x0",
+          "0x3003c11e",
+          "0x180",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 3,
+        "S2_changed_bits": 130,
+        "nonce_changed_bits": 117
+      },
+      {
+        "secret_bit": "x[8]",
+        "integer_bit_index": 240,
+        "S1_xor_words": [
+          "0x100",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x100",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x9f247fa",
+          "0xc9283310",
+          "0xa30c4fda",
+          "0xf7ebf652",
+          "0xbd30b7b8",
+          "0x270dc460",
+          "0x34339656",
+          "0x74fa5a50"
+        ],
+        "nonce_xor_words": [
+          "0x3b5aa050",
+          "0x939692df",
+          "0xd896668a",
+          "0x688f86ba",
+          "0x9d8ef197",
+          "0x315af92e",
+          "0x2f2a373b",
+          "0xda906a88"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xf81c81c4",
+          "0x100",
+          "0x0",
+          "0x0",
+          "0x2003811c",
+          "0x100",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 2,
+        "S2_changed_bits": 127,
+        "nonce_changed_bits": 129
+      },
+      {
+        "secret_bit": "x[9]",
+        "integer_bit_index": 241,
+        "S1_xor_words": [
+          "0xe00",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x600",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x27202968",
+          "0xe3afd9ea",
+          "0xa8d410ec",
+          "0xd3c03d72",
+          "0x41510d91",
+          "0x1de31157",
+          "0x10bb997f",
+          "0xabbbd725"
+        ],
+        "nonce_xor_words": [
+          "0x1fd7e639",
+          "0x7fac67f1",
+          "0x6eeaec8a",
+          "0x84c9cfd2",
+          "0xf7480340",
+          "0x666c9046",
+          "0x6a2ed47e",
+          "0xa197da63"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x30670c88",
+          "0xe00",
+          "0x0",
+          "0x0",
+          "0x40030018",
+          "0x600",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 5,
+        "S2_changed_bits": 126,
+        "nonce_changed_bits": 135
+      },
+      {
+        "secret_bit": "x[10]",
+        "integer_bit_index": 242,
+        "S1_xor_words": [
+          "0x400",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0xc00",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xe1b9e7a6",
+          "0xfa48c9be",
+          "0x811c7b93",
+          "0x809e5370",
+          "0xfe06a7e5",
+          "0x7ea623e3",
+          "0xb3c9ea09",
+          "0xf1c7ca"
+        ],
+        "nonce_xor_words": [
+          "0xa5b3e1b1",
+          "0x9fe15cfe",
+          "0x2a2875e9",
+          "0xb062883f",
+          "0xd06dcd0a",
+          "0x5e96ec06",
+          "0xa3c389cf",
+          "0x8071378d"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xa0720ef3",
+          "0x400",
+          "0x0",
+          "0x0",
+          "0x8006080f",
+          "0xc00",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 3,
+        "S2_changed_bits": 132,
+        "nonce_changed_bits": 129
+      },
+      {
+        "secret_bit": "x[11]",
+        "integer_bit_index": 243,
+        "S1_xor_words": [
+          "0x7800",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x800",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x7c153529",
+          "0x9cb02fbf",
+          "0x9fcf33de",
+          "0x4c9b437c",
+          "0xf17a36f3",
+          "0x4f86762d",
+          "0x775894af",
+          "0x5ef71e0b"
+        ],
+        "nonce_xor_words": [
+          "0x23238344",
+          "0xf1cdbbb2",
+          "0xb526536a",
+          "0xce537873",
+          "0x88554e5c",
+          "0x280be721",
+          "0x2e0791f3",
+          "0x15e7f606"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xc3a471de",
+          "0x7800",
+          "0x0",
+          "0x0",
+          "0x4083f",
+          "0x800",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 5,
+        "S2_changed_bits": 146,
+        "nonce_changed_bits": 125
+      },
+      {
+        "secret_bit": "x[12]",
+        "integer_bit_index": 244,
+        "S1_xor_words": [
+          "0x1000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x1000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x6ef58c94",
+          "0xe29564b3",
+          "0x1fb09288",
+          "0x4006fa2c",
+          "0x9889dbad",
+          "0xcef2ebfc",
+          "0x518110cf",
+          "0xd00ab1bf"
+        ],
+        "nonce_xor_words": [
+          "0xf9f2b562",
+          "0x7a34de08",
+          "0x69f68c9e",
+          "0x1be5645f",
+          "0x37fd60da",
+          "0x6e04b7ef",
+          "0xa45b9791",
+          "0x51e5592f"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x80c82bbe",
+          "0x1000",
+          "0x0",
+          "0x0",
+          "0x3830c2",
+          "0x1000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 2,
+        "S2_changed_bits": 125,
+        "nonce_changed_bits": 141
+      },
+      {
+        "secret_bit": "x[13]",
+        "integer_bit_index": 245,
+        "S1_xor_words": [
+          "0x2000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x6000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xb7a59697",
+          "0xd42c89ba",
+          "0x25ff435c",
+          "0xc458a731",
+          "0x7208faba",
+          "0xbfb0131f",
+          "0xba47abc1",
+          "0xe7a03786"
+        ],
+        "nonce_xor_words": [
+          "0xaf0c81aa",
+          "0x839c2120",
+          "0xd62f2ce9",
+          "0xd3ad63d9",
+          "0xcfdcdd59",
+          "0x144dd59b",
+          "0xf131043",
+          "0x671ce693"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xf07f7d",
+          "0x2000",
+          "0x0",
+          "0x0",
+          "0x306084",
+          "0x6000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 3,
+        "S2_changed_bits": 133,
+        "nonce_changed_bits": 126
+      },
+      {
+        "secret_bit": "x[14]",
+        "integer_bit_index": 246,
+        "S1_xor_words": [
+          "0x1c000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x4000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x43bfdfab",
+          "0x6aa509c1",
+          "0xeaa17f9d",
+          "0x787f70e",
+          "0x8c01012d",
+          "0xeefbe31",
+          "0xf9bc66f7",
+          "0x84eaeeab"
+        ],
+        "nonce_xor_words": [
+          "0x9b14ad71",
+          "0xd04199d7",
+          "0x1deca9b4",
+          "0x742ac187",
+          "0xe135d428",
+          "0x39cb4cf0",
+          "0x37bf3a61",
+          "0x1615d2a4"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x96056f2",
+          "0x1c000",
+          "0x0",
+          "0x0",
+          "0x204708",
+          "0x4000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 4,
+        "S2_changed_bits": 140,
+        "nonce_changed_bits": 124
+      },
+      {
+        "secret_bit": "x[15]",
+        "integer_bit_index": 247,
+        "S1_xor_words": [
+          "0x18000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x8000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xcde86f02",
+          "0x71a89dff",
+          "0xe916d1d8",
+          "0x8d186d80",
+          "0xd0e36e2c",
+          "0xb77b4f6d",
+          "0xb8f18ad6",
+          "0x74385e1f"
+        ],
+        "nonce_xor_words": [
+          "0xa3096998",
+          "0xfd3363d",
+          "0xbc3f587d",
+          "0x1675c7bf",
+          "0xe04d096a",
+          "0xca483e24",
+          "0x662822bd",
+          "0x5066a6aa"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x6c1a20c",
+          "0x18000",
+          "0x0",
+          "0x0",
+          "0x408210",
+          "0x8000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 3,
+        "S2_changed_bits": 136,
+        "nonce_changed_bits": 125
+      },
+      {
+        "secret_bit": "x[16]",
+        "integer_bit_index": 248,
+        "S1_xor_words": [
+          "0x10000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x10000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xaad50f1f",
+          "0x8b1a7216",
+          "0x5520b92c",
+          "0xb8dd0c3b",
+          "0x474fec62",
+          "0xc272b5f0",
+          "0x168a7fed",
+          "0x991d646d"
+        ],
+        "nonce_xor_words": [
+          "0x936a354f",
+          "0xef9fe7f1",
+          "0x6bfd8f35",
+          "0x999f463d",
+          "0xfb402052",
+          "0x2a5403c8",
+          "0x8e183e4c",
+          "0xe21dd57c"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x48143d8",
+          "0x10000",
+          "0x0",
+          "0x0",
+          "0x1810c20",
+          "0x10000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 2,
+        "S2_changed_bits": 130,
+        "nonce_changed_bits": 135
+      },
+      {
+        "secret_bit": "x[17]",
+        "integer_bit_index": 249,
+        "S1_xor_words": [
+          "0x20000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x60000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x1f6b581f",
+          "0xa8e530c3",
+          "0x38eab733",
+          "0xea0b5344",
+          "0x2dd5e1a6",
+          "0xa248cd58",
+          "0x2795d72c",
+          "0x58b11ac0"
+        ],
+        "nonce_xor_words": [
+          "0x33baad08",
+          "0x677958e1",
+          "0xf8c42873",
+          "0x84ccfdbd",
+          "0xd4b098b7",
+          "0x9b521937",
+          "0x87e5547f",
+          "0x9757cf0f"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x1d07a850",
+          "0x20000",
+          "0x0",
+          "0x0",
+          "0x53a2840",
+          "0x60000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 3,
+        "S2_changed_bits": 123,
+        "nonce_changed_bits": 137
+      },
+      {
+        "secret_bit": "x[18]",
+        "integer_bit_index": 250,
+        "S1_xor_words": [
+          "0x40000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x1c0000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x4f9f8c9c",
+          "0x718b680f",
+          "0x6e142bca",
+          "0x92c24db5",
+          "0x49e49aae",
+          "0x5693dd53",
+          "0x272960f8",
+          "0xa2a0d6da"
+        ],
+        "nonce_xor_words": [
+          "0xb23b8f5d",
+          "0xc26c71be",
+          "0x87798e79",
+          "0xb61e0f1d",
+          "0x1815249f",
+          "0x110f1cab",
+          "0x2e3f0ddf",
+          "0x6018776f"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xe608b160",
+          "0x40000",
+          "0x0",
+          "0x0",
+          "0x163c5280",
+          "0x1c0000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 4,
+        "S2_changed_bits": 126,
+        "nonce_changed_bits": 134
+      },
+      {
+        "secret_bit": "x[19]",
+        "integer_bit_index": 251,
+        "S1_xor_words": [
+          "0xf80000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x80000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xe7ec476b",
+          "0x90c80eea",
+          "0xd1b35260",
+          "0x889b5a7a",
+          "0x1af0735b",
+          "0x1f1af4d0",
+          "0x3009361a",
+          "0x3204e960"
+        ],
+        "nonce_xor_words": [
+          "0xccc71ccb",
+          "0x5ddd6cae",
+          "0x74a34cf9",
+          "0x1be01745",
+          "0x9dbe909",
+          "0xbac0b1a5",
+          "0x472c7c8e",
+          "0xb3bdbf74"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xffbe7f3f",
+          "0xf80000",
+          "0x0",
+          "0x0",
+          "0x1c386700",
+          "0x80000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 6,
+        "S2_changed_bits": 118,
+        "nonce_changed_bits": 136
+      },
+      {
+        "secret_bit": "x[20]",
+        "integer_bit_index": 252,
+        "S1_xor_words": [
+          "0x100000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x100000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x528871d",
+          "0x50a12b32",
+          "0xdd72597b",
+          "0xa2abc22",
+          "0x17267776",
+          "0x7098f999",
+          "0x7aefc8c0",
+          "0xcbc64dd5"
+        ],
+        "nonce_xor_words": [
+          "0xd088b031",
+          "0x2d8556f3",
+          "0xd1516b3e",
+          "0x115b2193",
+          "0x8dd64bf9",
+          "0x76fd5bab",
+          "0x583ed70d",
+          "0x5ed2a455"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x582c4180",
+          "0x100000",
+          "0x0",
+          "0x0",
+          "0x18004200",
+          "0x100000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 2,
+        "S2_changed_bits": 125,
+        "nonce_changed_bits": 132
+      },
+      {
+        "secret_bit": "x[21]",
+        "integer_bit_index": 253,
+        "S1_xor_words": [
+          "0xe00000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x600000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xf22a104c",
+          "0x2dc8c141",
+          "0xd63da875",
+          "0x7614d4c6",
+          "0x51cbd40a",
+          "0x55e4c460",
+          "0x44460f07",
+          "0x9ada8171"
+        ],
+        "nonce_xor_words": [
+          "0x9509c3ef",
+          "0x2597a6bd",
+          "0xb9a98d0a",
+          "0xf0087f8c",
+          "0x77a87c3b",
+          "0xce5903db",
+          "0xe43fb094",
+          "0x5dde40e2"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x73a99cff",
+          "0xe00000",
+          "0x0",
+          "0x0",
+          "0x30008400",
+          "0x600000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 5,
+        "S2_changed_bits": 111,
+        "nonce_changed_bits": 133
+      },
+      {
+        "secret_bit": "x[22]",
+        "integer_bit_index": 254,
+        "S1_xor_words": [
+          "0xc00000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x400000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xe81b9030",
+          "0x8d3dda1d",
+          "0x50c302fb",
+          "0xd7259e5",
+          "0x384842f8",
+          "0x99a2da68",
+          "0xf341a0dc",
+          "0x8da2b83c"
+        ],
+        "nonce_xor_words": [
+          "0xedb5c332",
+          "0x8ce2eafe",
+          "0x72f12152",
+          "0x6e274ec4",
+          "0x56bb3f8",
+          "0x68055f15",
+          "0x17237706",
+          "0xd440b431"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xe39111ff",
+          "0xc00000",
+          "0x0",
+          "0x0",
+          "0x20013800",
+          "0x400000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 3,
+        "S2_changed_bits": 117,
+        "nonce_changed_bits": 125
+      },
+      {
+        "secret_bit": "x[23]",
+        "integer_bit_index": 255,
+        "S1_xor_words": [
+          "0x1800000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x800000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x5edeee7",
+          "0x8686fb72",
+          "0x7f5ea8ee",
+          "0x698fb300",
+          "0x7ccd7941",
+          "0xd4418a97",
+          "0xc0e5b7b6",
+          "0x26c4d506"
+        ],
+        "nonce_xor_words": [
+          "0x8a02f915",
+          "0x3878bd38",
+          "0x7a4390a6",
+          "0x833276da",
+          "0x1de4a22f",
+          "0x98ffcb7d",
+          "0x788121b4",
+          "0xb85b0ca"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x403e2c02",
+          "0x1800000",
+          "0x0",
+          "0x0",
+          "0xc1823000",
+          "0x800000",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 3,
+        "S2_changed_bits": 134,
+        "nonce_changed_bits": 122
+      },
+      {
+        "secret_bit": "y[0]",
+        "integer_bit_index": 0,
+        "S1_xor_words": [
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xab445ce6",
+          "0x8032595c",
+          "0xc6d80259",
+          "0x6ceb6d5c",
+          "0xfad9d56a",
+          "0x7f5c1724",
+          "0xc9b4e0fd",
+          "0x26010542"
+        ],
+        "nonce_xor_words": [
+          "0x1b90e499",
+          "0x4f3aefc",
+          "0xecf81b8d",
+          "0xc90708fd",
+          "0xb3fd42b9",
+          "0xe60e1831",
+          "0x5780ae5b",
+          "0xa62d88fa"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x3000000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x3000000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 0,
+        "S2_changed_bits": 123,
+        "nonce_changed_bits": 129
+      },
+      {
+        "secret_bit": "y[1]",
+        "integer_bit_index": 1,
+        "S1_xor_words": [
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x31b5d18d",
+          "0x11c531ea",
+          "0xa6e35893",
+          "0x1f3e4467",
+          "0xd02f0bcb",
+          "0xf20877f6",
+          "0x52c0e115",
+          "0x5f9200e3"
+        ],
+        "nonce_xor_words": [
+          "0xf946c7ec",
+          "0x7b043007",
+          "0x501d3a5e",
+          "0x6a8c5a3c",
+          "0x9dc4b055",
+          "0xd18f6026",
+          "0x32e4a062",
+          "0xe94f7b31"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x1e000000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x1e000000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 0,
+        "S2_changed_bits": 123,
+        "nonce_changed_bits": 121
+      },
+      {
+        "secret_bit": "y[2]",
+        "integer_bit_index": 2,
+        "S1_xor_words": [
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xa724fe95",
+          "0xa7eaf13",
+          "0x1f254299",
+          "0xeddf5e6c",
+          "0x4b00dd60",
+          "0x629d42e8",
+          "0xbabee29c",
+          "0x3b4d3303"
+        ],
+        "nonce_xor_words": [
+          "0xd1b2d89",
+          "0xe30a8083",
+          "0x1ce1369b",
+          "0xa66b0266",
+          "0x8b596fa3",
+          "0x3f2b55aa",
+          "0xa31c6835",
+          "0x70899a6"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x1c000000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x1c000000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 0,
+        "S2_changed_bits": 131,
+        "nonce_changed_bits": 117
+      },
+      {
+        "secret_bit": "y[3]",
+        "integer_bit_index": 3,
+        "S1_xor_words": [
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0xc9179b00",
+          "0x201e8cd7",
+          "0x3e29c34d",
+          "0x5ef6cdcc",
+          "0xe2dec2ef",
+          "0x1060a83",
+          "0xe3be41cf",
+          "0x55af4af7"
+        ],
+        "nonce_xor_words": [
+          "0xc6c6415e",
+          "0x643fbc80",
+          "0x3c817949",
+          "0x276e00b0",
+          "0xc4546245",
+          "0xf39c7cae",
+          "0x6d780ded",
+          "0xeffbded0"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x18000000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x18000000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 0,
+        "S2_changed_bits": 130,
+        "nonce_changed_bits": 129
+      },
+      {
+        "secret_bit": "y[4]",
+        "integer_bit_index": 4,
+        "S1_xor_words": [
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x5fa37891",
+          "0xfa9da29b",
+          "0xae562f7c",
+          "0x58c938d0",
+          "0x88e2d2eb",
+          "0x8dda6f36",
+          "0xa706502c",
+          "0xef83d09f"
+        ],
+        "nonce_xor_words": [
+          "0xcd492115",
+          "0xc7679438",
+          "0x2af4b085",
+          "0x9e43e135",
+          "0x816f2b5a",
+          "0x8a3984d1",
+          "0x9ccd783e",
+          "0xce2c0cd1"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x30000000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0xf0000000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 0,
+        "S2_changed_bits": 134,
+        "nonce_changed_bits": 120
+      },
+      {
+        "secret_bit": "y[5]",
+        "integer_bit_index": 5,
+        "S1_xor_words": [
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x77037c5f",
+          "0xf33f4356",
+          "0xaf2ef48f",
+          "0x48b6654f",
+          "0xbcdfc488",
+          "0x98dc15d4",
+          "0xb48c7c67",
+          "0xf046e3b6"
+        ],
+        "nonce_xor_words": [
+          "0xc26e1fa1",
+          "0x6d973eb8",
+          "0x49ecdde3",
+          "0xd0811e02",
+          "0x3e8883ae",
+          "0x47928f49",
+          "0xab4a66d4",
+          "0xa39b31f0"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xe0000000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x20000000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 0,
+        "S2_changed_bits": 140,
+        "nonce_changed_bits": 126
+      },
+      {
+        "secret_bit": "y[6]",
+        "integer_bit_index": 6,
+        "S1_xor_words": [
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x1e9ef281",
+          "0x1050aa7",
+          "0x4323ef78",
+          "0x570d99cd",
+          "0xacf39a73",
+          "0x7d019601",
+          "0x309e142a",
+          "0xbfa0ae17"
+        ],
+        "nonce_xor_words": [
+          "0xeb29ea6b",
+          "0xda541000",
+          "0xa6021c5e",
+          "0x1259e069",
+          "0x73c401fe",
+          "0x7cb1d576",
+          "0xe85d85ba",
+          "0x8a8ddab"
+        ],
+        "block2_post_round0_xor_words": [
+          "0xc0000000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x40000000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 0,
+        "S2_changed_bits": 121,
+        "nonce_changed_bits": 121
+      },
+      {
+        "secret_bit": "y[7]",
+        "integer_bit_index": 7,
+        "S1_xor_words": [
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S2_xor_words": [
+          "0x61e502e1",
+          "0x69f4919f",
+          "0x8e970311",
+          "0x69187568",
+          "0xce347060",
+          "0xa877f60e",
+          "0x2231b530",
+          "0x72e773c2"
+        ],
+        "nonce_xor_words": [
+          "0x5378687b",
+          "0x41918406",
+          "0xd72bc6d",
+          "0x951f29b1",
+          "0x5666e04b",
+          "0x1f4e3776",
+          "0xed67910c",
+          "0x78a08412"
+        ],
+        "block2_post_round0_xor_words": [
+          "0x80000000",
+          "0x0",
+          "0x0",
+          "0x0",
+          "0x80000000",
+          "0x0",
+          "0x0",
+          "0x0"
+        ],
+        "S1_changed_bits": 0,
+        "S2_changed_bits": 119,
+        "nonce_changed_bits": 119
+      }
+    ],
+    "all_structural_checks_passed": true
+  },
+  "bounded_public_residual_experiment": {
+    "diagnostic_only": true,
+    "full_32_bit_secret_space_searched": false,
+    "x_high_bits_fixed_to_zero": 18,
+    "x_enumerated_bits": 6,
+    "y_enumerated_bits": 8,
+    "x_side_candidates": 64,
+    "y_side_candidates": 256,
+    "Cartesian_candidate_leaves": 16384,
+    "unsearched_actual_candidate_space": 4294950912,
+    "x_side_distinct_64_bit_variable_states": 64,
+    "x_side_full_S1_state_bits_carried": 256,
+    "x_side_variable_S1_bits_carried": 64,
+    "x_side_fixed_192_bits_constant": true,
+    "y_side_can_resume_without_x_state": false,
+    "join_type_required": "Cartesian product of (S1(x), y), not an equality join",
+    "candidate_pairs_after_state_join": 16384,
+    "work_reduction_from_meet_in_the_middle": false,
+    "prefix_tree": {
+      "branch_order": "six low-x bits MSB-to-LSB, then eight y bits MSB-to-LSB",
+      "internal_nodes": 16383,
+      "sound_public_prefix_prunes": 0,
+      "reason": "Q and r are defined only after a complete nonce and complete derived d exist",
+      "depths": [
+        {
+          "prefix_depth": 0,
+          "nodes": 1,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 1
+        },
+        {
+          "prefix_depth": 1,
+          "nodes": 2,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 2
+        },
+        {
+          "prefix_depth": 2,
+          "nodes": 4,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 4
+        },
+        {
+          "prefix_depth": 3,
+          "nodes": 8,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 8
+        },
+        {
+          "prefix_depth": 4,
+          "nodes": 16,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 16
+        },
+        {
+          "prefix_depth": 5,
+          "nodes": 32,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 32
+        },
+        {
+          "prefix_depth": 6,
+          "nodes": 64,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 64
+        },
+        {
+          "prefix_depth": 7,
+          "nodes": 128,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 128
+        },
+        {
+          "prefix_depth": 8,
+          "nodes": 256,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 256
+        },
+        {
+          "prefix_depth": 9,
+          "nodes": 512,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 512
+        },
+        {
+          "prefix_depth": 10,
+          "nodes": 1024,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 1024
+        },
+        {
+          "prefix_depth": 11,
+          "nodes": 2048,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 2048
+        },
+        {
+          "prefix_depth": 12,
+          "nodes": 4096,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 4096
+        },
+        {
+          "prefix_depth": 13,
+          "nodes": 8192,
+          "complete_nonce_defined": false,
+          "public_Q_or_r_predicate_evaluable": false,
+          "nodes_pruned_by_public_invariant": 0,
+          "nodes_retained": 8192
+        }
+      ]
+    },
+    "complete_leaf_results": {
+      "divisions": 32768,
+      "division_identities": 32768,
+      "zero_private_residuals": 32768,
+      "projection_consistent": 0,
+      "Q_matches": 0,
+      "r_matches": 0,
+      "accepted": 0
+    },
+    "accepted_diagnostic_matches": [],
+    "carry_residual_conclusion": "Every affine division reaches zero residual after emitting 256 d bits, including divisions for candidates later rejected; this gives no wrong-prefix discriminator.",
+    "elapsed_seconds": 37.62906350009143
+  },
+  "planted_scoring_after_search": {
+    "planted_candidate_public_gates_pass": true,
+    "planted_candidate_divisions": 2,
+    "planted_inside_bounded_diagnostic_domain": false,
+    "planted_matches_unique_diagnostic_recovery": false,
+    "full_round9_planted_key_recovered": false
+  },
+  "structural_conclusion": {
+    "late_x_addition_gives_64_variable_S1_bits": true,
+    "full_256_bit_chaining_state_reconstructable_from_64_variable_bits_plus_public_constants": true,
+    "x_y_independent_meet_in_the_middle_join_found": false,
+    "sound_internal_prefix_pruning_found": false,
+    "bounded_experiment_reduces_actual_round9_work": false,
+    "finite_measurements_prove_cryptographic_lower_bound": false
+  },
+  "scope": {
+    "reduced_round_9_only": true,
+    "full_64_round_claim": false,
+    "Q_only_ECDLP_claim": false,
+    "general_polynomial_time_or_P_equals_NP_claim": false
+  },
+  "elapsed_seconds": 38.49687729997095
+}

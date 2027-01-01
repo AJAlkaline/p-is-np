@@ -1,0 +1,97 @@
+{
+  "status": "VERIFIED",
+  "rows": [
+    {
+      "rounds": 3,
+      "fresh_projection_cases": 32,
+      "fresh_projection_matches": 32,
+      "leaves_recomputed": 256,
+      "affine_divisions_recomputed": 512,
+      "accepted_candidates": 1,
+      "accepted_secret_byte": 235,
+      "arithmetic_identity_match": true,
+      "Q_match": true,
+      "signature_r_match": true
+    },
+    {
+      "rounds": 4,
+      "fresh_projection_cases": 32,
+      "fresh_projection_matches": 32,
+      "leaves_recomputed": 256,
+      "affine_divisions_recomputed": 512,
+      "accepted_candidates": 1,
+      "accepted_secret_byte": 235,
+      "arithmetic_identity_match": true,
+      "Q_match": true,
+      "signature_r_match": true
+    },
+    {
+      "rounds": 5,
+      "fresh_projection_cases": 32,
+      "fresh_projection_matches": 32,
+      "leaves_recomputed": 256,
+      "affine_divisions_recomputed": 512,
+      "accepted_candidates": 1,
+      "accepted_secret_byte": 235,
+      "arithmetic_identity_match": true,
+      "Q_match": true,
+      "signature_r_match": true
+    },
+    {
+      "rounds": 6,
+      "fresh_projection_cases": 32,
+      "fresh_projection_matches": 32,
+      "leaves_recomputed": 256,
+      "affine_divisions_recomputed": 512,
+      "accepted_candidates": 1,
+      "accepted_secret_byte": 235,
+      "arithmetic_identity_match": true,
+      "Q_match": true,
+      "signature_r_match": true
+    },
+    {
+      "rounds": 7,
+      "fresh_projection_cases": 32,
+      "fresh_projection_matches": 32,
+      "leaves_recomputed": 256,
+      "affine_divisions_recomputed": 512,
+      "accepted_candidates": 1,
+      "accepted_secret_byte": 235,
+      "arithmetic_identity_match": true,
+      "Q_match": true,
+      "signature_r_match": true
+    },
+    {
+      "rounds": 8,
+      "fresh_projection_cases": 32,
+      "fresh_projection_matches": 32,
+      "leaves_recomputed": 256,
+      "affine_divisions_recomputed": 512,
+      "accepted_candidates": 1,
+      "accepted_secret_byte": 235,
+      "arithmetic_identity_match": true,
+      "Q_match": true,
+      "signature_r_match": true
+    }
+  ],
+  "same_recovered_key_across_rounds_3_8": true,
+  "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+  "round9_fresh_private_projection_cases": 32,
+  "round9_fresh_private_projection_matches": 0,
+  "round9_sensitive_private_bytes": [
+    0,
+    1,
+    2,
+    31
+  ],
+  "round9_direct_secret_bits": 32,
+  "planted_d_matches_scored_last": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "full_64_round_or_Q_only_claim": false
+}

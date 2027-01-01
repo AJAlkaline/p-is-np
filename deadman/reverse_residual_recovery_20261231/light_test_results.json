@@ -1,0 +1,11 @@
+{
+  "random_trials_per_mode": 500,
+  "preprocess_modes": [
+    "light",
+    "index"
+  ],
+  "global_xor": false,
+  "index_residual_anf": false,
+  "all_verdicts_match_brute_force": true,
+  "all_models_verified": true
+}

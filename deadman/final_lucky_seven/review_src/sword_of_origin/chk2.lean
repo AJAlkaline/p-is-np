@@ -1,0 +1,17 @@
+import Init
+#check List.all_eq_true
+#check List.Perm
+#check List.Perm.all
+#check List.Perm.map
+#check List.Perm.flatMap
+#check List.perm_iff_count
+#check List.Perm.mem_iff
+#check List.mem_flatMap
+#check List.Perm.append
+#check List.Perm.trans
+#check List.Perm.symm
+#check List.Perm.refl
+#check List.Perm.cons
+#check List.perm_middle
+#check List.Perm.length_eq
+#check List.all_eq_true_iff

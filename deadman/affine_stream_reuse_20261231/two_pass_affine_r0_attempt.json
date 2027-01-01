@@ -1,0 +1,16 @@
+{
+  "status": "ABORTED_EXTERNAL_TIMEOUT",
+  "rounds": 0,
+  "method": "guarded two-pass forward affine stream with gate projection and PB closure",
+  "phase_at_exit": "streaming_solver",
+  "returncode": 1,
+  "external_budget_seconds": 60.0,
+  "solver_budget_seconds": 30.0,
+  "elapsed_seconds": 60.04293799994048,
+  "memory_reserve_bytes": 1073741824,
+  "minimum_available_physical_memory_bytes": 3540791296,
+  "log_file": "two_pass_affine_r0.log",
+  "log_tail": "BUILD_START rounds=0 mode=two_pass_schedule\nBUILD_DONE nvars=37659 clauses=207735 seconds=0.705 retained_clauses=0\nSOLVER_START budget=30.0 direction=forward pb_terms=514 full_clause_list=false guessing=false\n",
+  "worker_result": null,
+  "key_recovered": false
+}

@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "command": "python -B recursive_carry_stream_20261231/test_carry_stream_sword.py",
+  "random_cnf_direction_runs": 300,
+  "random_cnf_formula_count": 150,
+  "variable_range": [2, 7],
+  "directions": ["forward", "backward"],
+  "oracle": "exhaustive assignment enumeration",
+  "full_adder_rows": 8,
+  "full_adder_checks": "exact XOR3 and MAJ functional projections with inputs and both outputs pinned",
+  "duplicate_clauses_included": true,
+  "resource_abort_cases": 3,
+  "resource_abort_statuses": [
+    "ABORTED_ACTIVE_CLAUSE_CAP",
+    "ABORTED_STEP_CLAUSE_LIMIT",
+    "ABORTED_GENERATED_CLAUSE_CAP"
+  ],
+  "resource_aborts_remained_distinct_from_unsat": true
+}
