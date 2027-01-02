@@ -1,0 +1,23 @@
+{
+  "status": "TIMEOUT",
+  "rounds": 0,
+  "nvars": 37659,
+  "clauses": 207735,
+  "elapsed_seconds": 280.1430401999969,
+  "backtracks": 321,
+  "first_choices": 339,
+  "retry_choices": 321,
+  "remaining_branch_depth": 18,
+  "max_branch_depth": 20,
+  "last_finish_error": null,
+  "clause_index": 12032,
+  "public_pins": {
+    "r": "0xd743ba75870695a773a89dea53322a0be81021992b6b24aea97077783958eb19",
+    "s": "0x18f3c7569faecb54c5c87e729a704bb8a6019dd1b831fc13ee9d438ee83e512a",
+    "z": "0x11100807c47570c9e299167893e6611be9785364336ba508d"
+  },
+  "public_Q": {
+    "x": "0x1e970a2b621df534c1aabd0766d3e9bb538d65ec4e954dae6c6b32bd948b741d",
+    "y": "0x57ce986b22695244650405550a32690b862c4235bd469abe1e7ae9aae1a79c16"
+  }
+}

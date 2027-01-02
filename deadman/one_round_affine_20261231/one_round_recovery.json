@@ -1,0 +1,37 @@
+{
+  "status": "RECOVERED_AND_VERIFIED",
+  "method": "one-round public byte projection + exact affine division + public Q/r gates",
+  "rounds": 1,
+  "planted_witness_supplied_to_recovery": false,
+  "dependency": {
+    "random_full_to_canonical_cases": 200,
+    "irrelevant_d_byte_flips_checked": 31,
+    "irrelevant_z_byte_flips_checked": 29,
+    "all_projection_checks_passed": true,
+    "distinct_nonces_over_256_secret_bytes": 256,
+    "nonce_is_input_independent": false,
+    "canonical_secret": "d & 0xff (final private-key byte only)",
+    "canonical_public_message": "z & (0xffffff << 232) (first three z bytes only)"
+  },
+  "recovery": {
+    "candidate_secret_bytes_enumerated": 256,
+    "affine_divisions_performed": 512,
+    "accepted_candidates": 1,
+    "matches": [
+      {
+        "candidate_secret_byte": 235,
+        "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+        "k_eff": "0x4909c9b863a016ed1d4836e3d9958aa3918ba2e0ae060379a69cfd4235ede8fb",
+        "quotient": "0xd57c68a518503d29ba23b5909cbd540a4e92a9bc18fd8726667d9358b6b62cd",
+        "nonce": "4909c9b863a016ed1d4836e3d9958aa3918ba2e0ae060379a69cfd4235ede8fb",
+        "division_identity_verified": true,
+        "remainder_domain_verified": true,
+        "Q_match": true,
+        "signature_r_match": true
+      }
+    ]
+  },
+  "elapsed_seconds": 10.272306300001219,
+  "general_rounds_claim": false,
+  "planted_d_match_scored_after_recovery": true
+}

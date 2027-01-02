@@ -1,0 +1,11 @@
+{
+  "status": "RECOVERED_AND_VERIFIED",
+  "method": "public zero-round constant-output fold plus affine ECDSA inversion",
+  "nonce_input_independence_checked": true,
+  "k_eff": "0xa827999ced9eba14f1bbcdc8953fd4e8443949fc6c15a2307e0f66ac6f833464",
+  "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+  "Q_match": true,
+  "signature_r_match": true,
+  "planted_d_match_scored_after_recovery": true,
+  "general_rounds_claim": false
+}

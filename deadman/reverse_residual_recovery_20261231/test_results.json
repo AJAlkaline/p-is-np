@@ -1,0 +1,76 @@
+[
+  {
+    "name": "random_small",
+    "trials": 500
+  },
+  {
+    "name": "unique_model",
+    "status": "SAT"
+  },
+  {
+    "name": "parity_triangle",
+    "status": "UNSAT"
+  },
+  {
+    "name": "regular_obstruction_12",
+    "status": "SAT"
+  },
+  {
+    "name": "G_4",
+    "status": "SAT"
+  },
+  {
+    "name": "G_8",
+    "status": "SAT"
+  },
+  {
+    "name": "G_12",
+    "status": "SAT"
+  },
+  {
+    "name": "F_n_4",
+    "status": "SAT"
+  },
+  {
+    "name": "F_n_6",
+    "status": "SAT"
+  },
+  {
+    "name": "F_n_8",
+    "status": "SAT"
+  },
+  {
+    "name": "F_n_10",
+    "status": "SAT"
+  },
+  {
+    "name": "PHP_3_2",
+    "status": "UNSAT"
+  },
+  {
+    "name": "PHP_4_3",
+    "status": "UNSAT"
+  },
+  {
+    "name": "PHP_5_4",
+    "status": "UNSAT"
+  },
+  {
+    "name": "PHP_5_4_relaxed",
+    "status": "SAT"
+  },
+  {
+    "name": "binary_equivalences",
+    "trials": 100
+  },
+  {
+    "name": "xor_28",
+    "status": "UNSAT",
+    "xor_groups": 49
+  },
+  {
+    "name": "xor_32",
+    "status": "UNSAT",
+    "xor_groups": 56
+  }
+]

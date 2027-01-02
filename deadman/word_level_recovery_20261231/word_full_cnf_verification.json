@@ -1,0 +1,12 @@
+{
+  "source": "word_sword_recovery.json",
+  "source_method": "word_level_long_division+functional_gate_completion",
+  "rounds": 0,
+  "original_unfolded_cnf_clauses": 207735,
+  "original_unfolded_cnf_bad_clauses": 0,
+  "first_bad_clauses": [],
+  "gates_evaluated": 37144,
+  "Q_match": true,
+  "planted_d_match": true,
+  "general_rounds_claim": false
+}

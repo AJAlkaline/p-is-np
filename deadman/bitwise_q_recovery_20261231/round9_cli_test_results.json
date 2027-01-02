@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "public_key_encodings_tested": [
+    "compressed",
+    "uncompressed",
+    "raw_X_Y",
+    "Qx_Qy"
+  ],
+  "public_key_parsing_passed": true,
+  "positive_cli": {
+    "status": "RECOVERED_AND_VERIFIED",
+    "candidates_tried": 236,
+    "affine_divisions": 472,
+    "Q_match": true,
+    "signature_r_match": true,
+    "nonce_recomputation_match": true
+  },
+  "negative_partial_cli": {
+    "status": "NOT_FOUND_IN_RANGE",
+    "candidates_tried": 256,
+    "affine_divisions": 512,
+    "d_is_null": true,
+    "partial_range_not_misreported_as_full": true
+  },
+  "planted_d_match_scored_last": true,
+  "full_2pow32_sweep_run_in_test": false,
+  "elapsed_seconds": 2.1119050999404863
+}

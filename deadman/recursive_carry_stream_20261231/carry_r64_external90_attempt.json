@@ -1,0 +1,18 @@
+{
+  "status": "ABORTED_EXTERNAL_TIMEOUT",
+  "rounds": 64,
+  "method": "guarded backward carry-aware residual stream",
+  "direction": "backward",
+  "phase_at_exit": "streaming_solver",
+  "returncode": 1,
+  "external_budget_seconds": 90.0,
+  "solver_budget_seconds": 45.0,
+  "elapsed_seconds": 90.05297660001088,
+  "memory_reserve_bytes": 1073741824,
+  "minimum_available_physical_memory_bytes": 2073616384,
+  "log_file": "carry_r64.log",
+  "log_tail": "BUILD_START rounds=64 mode=recursive_carry_stream\nBUILD_DONE nvars=1039925 clauses=6613368 gates=1104815 seconds=25.701\nGATE_INDEX {\"gate_records\": 1104815, \"gate_kind_counts\": {\"and\": 48375, \"fa\": 65405, \"maj\": 368892, \"mux\": 40315, \"or\": 36129, \"xor\": 95264, \"xor3\": 450435}, \"paired_full_adders\": 329151, \"explicit_full_adders_added\": 19120, \"adder_lookahead_records\": 348271, \"unmatched_xor3\": 121284, \"unmatched_maj\": 39741}\nSOLVER_START budget=45.0 direction=backward pb_terms=769 adder_gates=348271 full_indices=false guessing=false strict_step=false\nPROGRESS t=10.1 idx=1843/6613368 active=14830 boundary=1028 steps=1263 elim=233 functional=233 raw_over7=115 post_over7=115 generated=41180 decisions=0 guesses=0 unsat=False\nPROGRESS t=20.3 idx=2074/6613368 active=23674 boundary=1028 steps=1329 elim=299 functional=299 raw_over7=148 post_over7=148 generated=67646 decisions=0 guesses=0 unsat=False\nPROGRESS t=30.7 idx=2235/6613368 active=31126 boundary=1028 steps=1375 elim=345 functional=345 raw_over7=171 post_over7=171 generated=89956 decisions=0 guesses=0 unsat=False\nPROGRESS t=40.7 idx=2361/6613368 active=37696 boundary=1028 steps=1411 elim=381 functional=381 raw_over7=189 post_over7=189 generated=109630 decisions=0 guesses=0 unsat=False\n",
+  "worker_result": null,
+  "key_recovered": false,
+  "worker_reaped": true
+}

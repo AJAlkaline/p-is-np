@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "inherited_random_cnf_direction_runs": 300,
+  "inherited_resource_abort_cases": 3,
+  "targeted_full_adders": {
+    "correct_rows": 8,
+    "wrong_carry_rows_rejected": 8,
+    "targeted_attempts": 8
+  },
+  "dual_encoding": {
+    "rounds": 1,
+    "baseline_variables": 111505,
+    "dual_variables": 115220,
+    "total_variable_delta_from_endpoint_reencoding": 3715,
+    "total_clause_delta_from_endpoint_reencoding": 38711,
+    "explicit_nonce_variables": 256,
+    "alias_clause_pairs_checked": 256,
+    "alias_clauses_checked": 384,
+    "shared_d_identity_checked": true,
+    "endpoint_variables_disjoint": true,
+    "planted_values_pinned": false
+  },
+  "guessing_enabled": false
+}

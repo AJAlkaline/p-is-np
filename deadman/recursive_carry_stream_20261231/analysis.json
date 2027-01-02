@@ -1,0 +1,162 @@
+{
+  "zero_round": {
+    "rounds": 0,
+    "status": "ABORTED_TIME_LIMIT",
+    "consistency_checks": "PASS",
+    "step_records": 28,
+    "steps_raw_at_most_seven": 3,
+    "steps_surviving_at_most_seven": 3,
+    "over_seven_cleanup_successes": 0,
+    "input_clauses_streamed": 902,
+    "input_fraction_percent": 0.43420704262642307,
+    "active_clauses": 102162,
+    "active_cap_7N_minus_1": 263612,
+    "generated_resolvents": 150142,
+    "total_admitted_clause_work": 151044,
+    "new_variable_introduction_identity": "553 = 0*351 + 1*549 + 2*2",
+    "largest_steps": [
+      {
+        "elimination": 1,
+        "clause_index": 780,
+        "var": 258,
+        "gate": null,
+        "role": "sum",
+        "raw_new": 69960,
+        "surviving_new": 69960,
+        "active_after": 69960
+      },
+      {
+        "elimination": 28,
+        "clause_index": 902,
+        "var": 37625,
+        "gate": "and",
+        "role": "carry",
+        "raw_new": 9934,
+        "surviving_new": 9934,
+        "active_after": 102162
+      },
+      {
+        "elimination": 26,
+        "clause_index": 895,
+        "var": 37627,
+        "gate": "and",
+        "role": "carry",
+        "raw_new": 8904,
+        "surviving_new": 8904,
+        "active_after": 97572
+      },
+      {
+        "elimination": 25,
+        "clause_index": 888,
+        "var": 37629,
+        "gate": "and",
+        "role": "carry",
+        "raw_new": 8901,
+        "surviving_new": 8901,
+        "active_after": 93394
+      },
+      {
+        "elimination": 23,
+        "clause_index": 881,
+        "var": 37631,
+        "gate": "and",
+        "role": "carry",
+        "raw_new": 7868,
+        "surviving_new": 7868,
+        "active_after": 89286
+      }
+    ],
+    "minimum_available_physical_memory_bytes": 3304300544,
+    "worker_reaped": true,
+    "key_recovered": false
+  },
+  "full_round": {
+    "rounds": 64,
+    "status": "ABORTED_TIME_LIMIT",
+    "consistency_checks": "PASS",
+    "step_records": 393,
+    "steps_raw_at_most_seven": 198,
+    "steps_surviving_at_most_seven": 198,
+    "over_seven_cleanup_successes": 0,
+    "input_clauses_streamed": 2403,
+    "input_fraction_percent": 0.03633549501555032,
+    "active_clauses": 40030,
+    "active_cap_7N_minus_1": 7279474,
+    "generated_resolvents": 116620,
+    "total_admitted_clause_work": 119023,
+    "new_variable_introduction_identity": "1423 = 0*1494 + 1*395 + 2*514",
+    "largest_steps": [
+      {
+        "elimination": 393,
+        "clause_index": 2403,
+        "var": 1039533,
+        "gate": "and",
+        "role": "carry",
+        "raw_new": 1176,
+        "surviving_new": 1176,
+        "active_after": 40030
+      },
+      {
+        "elimination": 391,
+        "clause_index": 2396,
+        "var": 1039535,
+        "gate": "and",
+        "role": "carry",
+        "raw_new": 1170,
+        "surviving_new": 1170,
+        "active_after": 39636
+      },
+      {
+        "elimination": 389,
+        "clause_index": 2389,
+        "var": 1039537,
+        "gate": "and",
+        "role": "carry",
+        "raw_new": 1164,
+        "surviving_new": 1164,
+        "active_after": 39244
+      },
+      {
+        "elimination": 387,
+        "clause_index": 2382,
+        "var": 1039539,
+        "gate": "and",
+        "role": "carry",
+        "raw_new": 1158,
+        "surviving_new": 1158,
+        "active_after": 38854
+      },
+      {
+        "elimination": 385,
+        "clause_index": 2375,
+        "var": 1039541,
+        "gate": "and",
+        "role": "carry",
+        "raw_new": 1152,
+        "surviving_new": 1152,
+        "active_after": 38466
+      }
+    ],
+    "minimum_available_physical_memory_bytes": 1878872064,
+    "worker_reaped": true,
+    "key_recovered": false
+  },
+  "baseline_comparison": {
+    "baseline_final": {
+      "solve_seconds": 46.29674369993154,
+      "clauses_streamed": 1430,
+      "active_clauses": 161994,
+      "history_eliminations": 115
+    },
+    "carry_final": {
+      "solve_seconds": 45.41806479997467,
+      "clauses_streamed": 2403,
+      "active_clauses": 40030,
+      "history_eliminations": 393
+    },
+    "input_streamed_change_percent": 68.04195804195805,
+    "active_clause_change_percent": -75.28920824228058,
+    "isolation_caveat": "Lazy functional projection and over-seven cleanup changed together; no ablation isolates them. Adder probing made zero calls."
+  },
+  "bound_conclusion": "Observed-prefix resource checks only; no asymptotic or completed-circuit bound."
+}

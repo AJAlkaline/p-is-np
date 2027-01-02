@@ -1,0 +1,28 @@
+{
+  "status": "ABORTED",
+  "method": "sword_of_origin",
+  "rounds": 64,
+  "nvars": 1039925,
+  "clauses": 6613368,
+  "arithmetic_metadata_available": false,
+  "word_shortcut_attempted": false,
+  "planted_witness_supplied_to_solver": false,
+  "solver_budget_seconds": 80.0,
+  "build_seconds": 35.65478560002521,
+  "solve_seconds": 80.56483769998886,
+  "elapsed_seconds": 163.42350609996356,
+  "steps": 72,
+  "max_new": 210,
+  "max_total": 6613368,
+  "max_residual_clauses": 6613368,
+  "max_boundary_variables": 74,
+  "eliminations": 71,
+  "recursive": {
+    "time_limit": 80.0,
+    "branches": 0,
+    "branch_unsat": 0,
+    "branch_aborts": 0,
+    "max_depth": 0,
+    "gate_eliminations": 71
+  }
+}

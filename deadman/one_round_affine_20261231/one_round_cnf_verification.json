@@ -1,0 +1,29 @@
+{
+  "source": "one_round_recovery.json",
+  "source_method": "one-round public byte projection + exact affine division + public Q/r gates",
+  "rounds": 1,
+  "original_unfolded_cnf_variables": 105507,
+  "original_unfolded_cnf_clauses": 574321,
+  "original_unfolded_cnf_bad_clauses": 250,
+  "first_bad_clauses": [
+    [
+      104478
+    ],
+    [
+      104480
+    ],
+    [
+      -104484
+    ]
+  ],
+  "gates_evaluated": 104992,
+  "nonce_match": true,
+  "effective_nonce_match": true,
+  "arithmetic_identity_match": false,
+  "Q_match": true,
+  "signature_r_match": false,
+  "planted_d_match_scored_after_verification": true,
+  "build_seconds": 2.9679299000417814,
+  "elapsed_seconds": 3.7385076000355184,
+  "general_rounds_claim": false
+}

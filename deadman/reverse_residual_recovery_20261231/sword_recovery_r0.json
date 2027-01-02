@@ -1,0 +1,28 @@
+{
+  "status": "ABORTED",
+  "rounds": 0,
+  "nvars": 37659,
+  "clauses": 207735,
+  "elapsed_seconds": 262.21431559999473,
+  "steps": 113,
+  "max_new": 26,
+  "max_total": 207735,
+  "max_residual_clauses": 207735,
+  "max_boundary_variables": 54,
+  "eliminations": 85,
+  "relaxed_eliminations": 30,
+  "xor_groups": 15,
+  "xor_equations": 15,
+  "recursive": {
+    "time_limit": 260.0,
+    "branches": 0,
+    "branch_unsat": 0,
+    "branch_aborts": 0,
+    "max_depth": 0,
+    "gate_eliminations": 85
+  },
+  "public_Q": {
+    "x": "0x1e970a2b621df534c1aabd0766d3e9bb538d65ec4e954dae6c6b32bd948b741d",
+    "y": "0x57ce986b22695244650405550a32690b862c4235bd469abe1e7ae9aae1a79c16"
+  }
+}

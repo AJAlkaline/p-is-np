@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "positive_cli": {
+    "status": "RECOVERED_AND_VERIFIED",
+    "candidates_tried": 1,
+    "arithmetic_screen_matches": 1,
+    "affine_divisions": 1,
+    "Q_match": true,
+    "signature_r_match": true,
+    "identity_projection_match": true
+  },
+  "negative_partial_cli": {
+    "status": "NOT_FOUND_IN_RANGE",
+    "candidates_tried": 1,
+    "arithmetic_screen_matches": 0,
+    "affine_divisions": 0,
+    "d_is_null": true,
+    "partial_range_not_misreported_as_full": true
+  },
+  "planted_d_match_scored_last": true,
+  "full_valid_private_key_sweep_run_in_test": false,
+  "elapsed_seconds": 0.6625594000797719
+}

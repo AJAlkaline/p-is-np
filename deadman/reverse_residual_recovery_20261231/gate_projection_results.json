@@ -1,0 +1,35 @@
+{
+  "gates": [
+    {
+      "gate": "and",
+      "projected_assignments": 18,
+      "exact": true
+    },
+    {
+      "gate": "or",
+      "projected_assignments": 22,
+      "exact": true
+    },
+    {
+      "gate": "xor",
+      "projected_assignments": 20,
+      "exact": true
+    },
+    {
+      "gate": "xor3",
+      "projected_assignments": 40,
+      "exact": true
+    },
+    {
+      "gate": "mux",
+      "projected_assignments": 40,
+      "exact": true
+    },
+    {
+      "gate": "maj",
+      "projected_assignments": 40,
+      "exact": true
+    }
+  ],
+  "all_exact": true
+}

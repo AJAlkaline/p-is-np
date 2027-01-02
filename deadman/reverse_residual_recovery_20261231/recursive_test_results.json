@@ -1,0 +1,5 @@
+{
+  "random_trials": 500,
+  "relaxed_php": "SAT",
+  "forced_branches": 121
+}

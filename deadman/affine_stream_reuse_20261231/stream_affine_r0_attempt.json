@@ -1,0 +1,16 @@
+{
+  "status": "ABORTED_EXTERNAL_TIMEOUT",
+  "rounds": 0,
+  "method": "guarded affine backward stream with PB closure",
+  "phase_at_exit": "streaming_solver",
+  "returncode": 1,
+  "external_budget_seconds": 60.0,
+  "solver_budget_seconds": 30.0,
+  "elapsed_seconds": 60.25131090008654,
+  "memory_reserve_bytes": 1073741824,
+  "minimum_available_physical_memory_bytes": 3713142784,
+  "log_file": "stream_affine_r0.log",
+  "log_tail": "BUILD_START rounds=0 mode=affine_stream_reuse\nBUILD_DONE nvars=37659 clauses=207735 seconds=0.806\nSOLVER_START budget=30.0 pb_terms=514 full_indices=false guessing=false\nPROGRESS t=21.8 idx=825/207735 active=107006 boundary=271 steps=531 history=10 decisions=0 guesses=0 unsat=False\nPROGRESS t=32.6 idx=832/207735 active=107997 boundary=272 steps=533 history=11 decisions=0 guesses=0 unsat=False\nPROGRESS t=49.5 idx=853/207735 active=119853 boundary=268 steps=539 history=16 decisions=0 guesses=0 unsat=False\n",
+  "worker_result": null,
+  "key_recovered": false
+}

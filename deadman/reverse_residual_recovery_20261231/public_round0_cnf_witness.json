@@ -1,0 +1,12 @@
+{
+  "rounds": 0,
+  "public_witness_source": "public_round0_recovery.json",
+  "gates_evaluated": 37144,
+  "quotient": "0x4e24d810a0028ac4f9cd341148a96ecb847579230de6c649049bfb1cb14c3764",
+  "full_cnf_clauses": 207735,
+  "full_cnf_bad_clauses": 0,
+  "first_bad_clauses": [],
+  "Q_match": true,
+  "planted_d_match": true,
+  "note": "This independently constructs a witness; it is not a Sword solve result."
+}

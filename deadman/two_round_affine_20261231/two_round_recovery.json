@@ -1,0 +1,51 @@
+{
+  "status": "RECOVERED_AND_VERIFIED",
+  "method": "two-round public byte projection + exact affine division + public Q/r gates",
+  "rounds": 2,
+  "planted_witness_supplied_to_recovery": false,
+  "dependency": {
+    "random_full_to_canonical_cases": 200,
+    "irrelevant_d_byte_flips_checked": 31,
+    "irrelevant_z_byte_flips_checked": 25,
+    "all_projection_checks_passed": true,
+    "w1_public_z_bytes": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "w1_bytes_observed_to_change_nonce": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "distinct_nonces_over_256_secret_bytes": 256,
+    "nonce_is_input_independent": false,
+    "canonical_secret": "d & 0xff (final private-key byte only)",
+    "canonical_public_message": "z & (0xffffffffffffff << 200) (first seven z bytes only)",
+    "secret_search_bits": 8,
+    "secret_search_candidates": 256
+  },
+  "recovery": {
+    "candidate_secret_bytes_enumerated": 256,
+    "affine_divisions_performed": 512,
+    "accepted_candidates": 1,
+    "matches": [
+      {
+        "candidate_secret_byte": 235,
+        "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+        "k_eff": "0x3bd05339e2b92b6fe0f1d79831bceabe26d8703fe0f31c0421c1fe97ef6785bf",
+        "quotient": "0xaa4bff8b7bb035a35a7614998bb34bed3feef816ac0278996f24eeb50465819",
+        "nonce": "c42facc61d46d4901f0e2867ce43154093d66ca6ce5584379e105ff4e0cebb82",
+        "division_identity_verified": true,
+        "remainder_domain_verified": true,
+        "Q_match": true,
+        "signature_r_match": true
+      }
+    ]
+  },
+  "elapsed_seconds": 8.398872699937783,
+  "general_rounds_claim": false,
+  "planted_d_match_scored_after_recovery": true
+}

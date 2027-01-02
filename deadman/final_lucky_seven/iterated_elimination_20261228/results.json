@@ -1,0 +1,420 @@
+{
+  "explicit_wide": {
+    "nvars": 17,
+    "clauses": [
+      [
+        1,
+        2,
+        3
+      ],
+      [
+        1,
+        4,
+        5
+      ],
+      [
+        1,
+        6,
+        7
+      ],
+      [
+        1,
+        8,
+        9
+      ],
+      [
+        -1,
+        10,
+        11
+      ],
+      [
+        -1,
+        12,
+        13
+      ],
+      [
+        -1,
+        14,
+        15
+      ],
+      [
+        -1,
+        16,
+        17
+      ]
+    ],
+    "new_clauses": 16,
+    "total_after": 16,
+    "width_after": 4
+  },
+  "regular_obstruction": {
+    "seed": 20261233,
+    "nvars": 12,
+    "clauses": [
+      [
+        2,
+        8,
+        -9
+      ],
+      [
+        -6,
+        7,
+        -10
+      ],
+      [
+        -4,
+        5,
+        11
+      ],
+      [
+        5,
+        -7,
+        -10
+      ],
+      [
+        6,
+        8,
+        10
+      ],
+      [
+        4,
+        -5,
+        -9
+      ],
+      [
+        -4,
+        9,
+        10
+      ],
+      [
+        4,
+        -8,
+        12
+      ],
+      [
+        -3,
+        4,
+        6
+      ],
+      [
+        9,
+        -11,
+        12
+      ],
+      [
+        -7,
+        8,
+        11
+      ],
+      [
+        3,
+        10,
+        -11
+      ],
+      [
+        2,
+        -7,
+        -10
+      ],
+      [
+        1,
+        -3,
+        -5
+      ],
+      [
+        -4,
+        -6,
+        11
+      ],
+      [
+        3,
+        5,
+        -11
+      ],
+      [
+        -1,
+        4,
+        -12
+      ],
+      [
+        -1,
+        9,
+        12
+      ],
+      [
+        7,
+        -8,
+        -10
+      ],
+      [
+        1,
+        8,
+        -9
+      ],
+      [
+        2,
+        -3,
+        -7
+      ],
+      [
+        -4,
+        7,
+        -12
+      ],
+      [
+        1,
+        6,
+        -12
+      ],
+      [
+        2,
+        5,
+        12
+      ],
+      [
+        -6,
+        11,
+        -12
+      ],
+      [
+        3,
+        -8,
+        -11
+      ],
+      [
+        -5,
+        -6,
+        10
+      ],
+      [
+        -2,
+        6,
+        -9
+      ],
+      [
+        -2,
+        -5,
+        9
+      ],
+      [
+        -1,
+        3,
+        -8
+      ],
+      [
+        -1,
+        -2,
+        7
+      ],
+      [
+        1,
+        -2,
+        -3
+      ]
+    ],
+    "planted_model": "all True",
+    "minimum_first_step_new": 10,
+    "maximum_first_step_new": 13,
+    "first_step_details": [
+      {
+        "target": 1,
+        "new": 10,
+        "raw_pairs": 16,
+        "unique_resolvents": 11,
+        "total_after": 34
+      },
+      {
+        "target": 2,
+        "new": 10,
+        "raw_pairs": 16,
+        "unique_resolvents": 12,
+        "total_after": 34
+      },
+      {
+        "target": 3,
+        "new": 13,
+        "raw_pairs": 16,
+        "unique_resolvents": 13,
+        "total_after": 37
+      },
+      {
+        "target": 4,
+        "new": 11,
+        "raw_pairs": 16,
+        "unique_resolvents": 12,
+        "total_after": 35
+      },
+      {
+        "target": 5,
+        "new": 10,
+        "raw_pairs": 16,
+        "unique_resolvents": 12,
+        "total_after": 34
+      },
+      {
+        "target": 6,
+        "new": 13,
+        "raw_pairs": 16,
+        "unique_resolvents": 14,
+        "total_after": 37
+      },
+      {
+        "target": 7,
+        "new": 11,
+        "raw_pairs": 16,
+        "unique_resolvents": 13,
+        "total_after": 35
+      },
+      {
+        "target": 8,
+        "new": 11,
+        "raw_pairs": 16,
+        "unique_resolvents": 12,
+        "total_after": 35
+      },
+      {
+        "target": 9,
+        "new": 13,
+        "raw_pairs": 16,
+        "unique_resolvents": 13,
+        "total_after": 37
+      },
+      {
+        "target": 10,
+        "new": 10,
+        "raw_pairs": 16,
+        "unique_resolvents": 13,
+        "total_after": 34
+      },
+      {
+        "target": 11,
+        "new": 11,
+        "raw_pairs": 16,
+        "unique_resolvents": 14,
+        "total_after": 35
+      },
+      {
+        "target": 12,
+        "new": 12,
+        "raw_pairs": 16,
+        "unique_resolvents": 13,
+        "total_after": 36
+      }
+    ]
+  },
+  "small_corpus": {
+    "SAT": 195,
+    "UNSAT": 5,
+    "ABORTED": 0,
+    "aborts": [],
+    "max_new": 4,
+    "max_total": 16,
+    "max_width": 4
+  },
+  "planted_scaling": [
+    {
+      "nvars": 10,
+      "instances": 20,
+      "clauses": 30,
+      "SAT": 20,
+      "ABORTED": 0,
+      "abort_steps": [],
+      "max_new": 7,
+      "max_total": 30,
+      "max_width": 6
+    },
+    {
+      "nvars": 20,
+      "instances": 20,
+      "clauses": 60,
+      "SAT": 3,
+      "ABORTED": 17,
+      "abort_steps": [
+        5,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        3,
+        2,
+        5,
+        9,
+        3,
+        11,
+        6,
+        4,
+        6,
+        8
+      ],
+      "max_new": 7,
+      "max_total": 60,
+      "max_width": 7
+    },
+    {
+      "nvars": 30,
+      "instances": 20,
+      "clauses": 90,
+      "SAT": 0,
+      "ABORTED": 20,
+      "abort_steps": [
+        5,
+        5,
+        4,
+        5,
+        3,
+        7,
+        8,
+        10,
+        8,
+        4,
+        2,
+        6,
+        8,
+        5,
+        3,
+        6,
+        10,
+        3,
+        4,
+        3
+      ],
+      "max_new": 7,
+      "max_total": 92,
+      "max_width": 6
+    },
+    {
+      "nvars": 40,
+      "instances": 20,
+      "clauses": 120,
+      "SAT": 0,
+      "ABORTED": 20,
+      "abort_steps": [
+        4,
+        9,
+        7,
+        5,
+        8,
+        7,
+        13,
+        11,
+        9,
+        7,
+        12,
+        11,
+        11,
+        5,
+        9,
+        11,
+        7,
+        7,
+        12,
+        16
+      ],
+      "max_new": 7,
+      "max_total": 120,
+      "max_width": 7
+    }
+  ]
+}

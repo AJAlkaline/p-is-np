@@ -1,0 +1,8 @@
+{
+  "planted_circuits": 100,
+  "pinned_sat_and_unsat_instances": 200,
+  "unpinned_sat_instances": 100,
+  "gate_eliminations": 2,
+  "all_models_verified": true,
+  "all_verdicts_match_brute_force": true
+}

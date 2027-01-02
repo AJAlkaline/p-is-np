@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "zero_round_unseeded": {
+    "status": "RECOVERED_AND_VERIFIED",
+    "leaves": 1,
+    "derived_bits": 256,
+    "cnf_bad_clauses": 0,
+    "Q_match": true
+  },
+  "two_round_narrow_partition": {
+    "status": "RECOVERED_AND_VERIFIED",
+    "leaves": 1,
+    "canonical_bits_checked_per_accepted_trace": 8,
+    "Q_match": true
+  },
+  "round9_narrow_partition": {
+    "status": "RECOVERED_AND_VERIFIED",
+    "leaves": 1,
+    "canonical_bits_checked_per_accepted_trace": 32,
+    "candidate_ordinal_matches_canonical_embedding": true,
+    "Q_match": true
+  },
+  "negative_partition": {
+    "status": "NOT_FOUND_IN_RANGE",
+    "d_is_null": true
+  },
+  "round64_capped_climb": {
+    "status": "LEAF_LIMIT_REACHED",
+    "branch_nodes": 256,
+    "total_branch_edges": 256,
+    "leaves": 1,
+    "sign_attempts": 2,
+    "sound_public_prefix_prunes": 0
+  },
+  "public_Q_prefix_certificates_claimed": false,
+  "planted_matches_scored_last": [
+    true,
+    true,
+    true
+  ],
+  "round9_or_round64_full_space_run": false,
+  "elapsed_seconds": 9.689828300033696
+}

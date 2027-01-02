@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "source_status": "BOUNDARY_MEASURED_NO_FULL_ROUND9_RECOVERY",
+  "structural_verification": {
+    "fresh_projection_cases": 32,
+    "fresh_projection_matches": 32,
+    "layout_cases": 32,
+    "layout_matches": 32,
+    "reference_inner_digest_matches": 32,
+    "x_reconstruction_matches": 32,
+    "pre_round8_independence_matches": 32,
+    "only_S1_words_0_and_4_change_matches": 32,
+    "x_positions_after_block2_round0": [
+      0,
+      1,
+      4,
+      5
+    ],
+    "y_positions_after_block2_round0": [
+      0,
+      4
+    ],
+    "x_y_overlap_positions": [
+      0,
+      4
+    ],
+    "passed": true
+  },
+  "bounded_public_audit": {
+    "candidate_leaves": 16384,
+    "actual_full_32_bit_space_searched": false,
+    "counts": {
+      "divisions": 32768,
+      "division_identities": 32768,
+      "zero_private_residuals": 32768,
+      "projection_consistent": 0,
+      "Q_matches": 0,
+      "r_matches": 0,
+      "accepted": 0
+    },
+    "counts_match_probe": true,
+    "accepted_matches_match_probe": true,
+    "sound_public_prefix_prunes": 0
+  },
+  "planted_candidate_public_gate_scored_last": true,
+  "full_round9_key_recovered": false,
+  "elapsed_seconds": 15.247165199951269
+}

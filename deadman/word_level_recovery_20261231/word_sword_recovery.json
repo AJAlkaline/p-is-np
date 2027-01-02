@@ -1,0 +1,60 @@
+{
+  "status": "RECOVERED_AND_VERIFIED",
+  "method": "WordLevelReverseSwordOfOrigin",
+  "rounds": 0,
+  "elapsed_seconds": 2.5284442000556737,
+  "attempts": [
+    {
+      "k_eff": "0xa827999ced9eba14f1bbcdc8953fd4e8443949fc6c15a2307e0f66ac6f833464",
+      "status": "RECOVERED_AND_VERIFIED",
+      "method": "word_level_long_division+functional_gate_completion",
+      "nvars": 37658,
+      "clauses": 207470,
+      "solve_seconds": 0.2501086000120267,
+      "reverse_steps": 0,
+      "word_report": {
+        "attempted": true,
+        "model_accepted": true,
+        "derivation": {
+          "limb_bits": 32,
+          "input_limbs": 16,
+          "quotient_digits_msb": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1311037456,
+            2684521156,
+            4190974993,
+            1219063499,
+            2222291235,
+            233227849,
+            77331228,
+            2974562148
+          ],
+          "division_identity_verified": true,
+          "remainder_domain_verified": true
+        },
+        "gates_evaluated": 37144,
+        "full_cnf_bad_clauses": 0,
+        "derived_quotient": "0x4e24d810a0028ac4f9cd341148a96ecb847579230de6c649049bfb1cb14c3764",
+        "derived_remainder": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb"
+      },
+      "planted_witness_supplied_to_solver": false,
+      "arithmetic_domain_constraint": "0 <= d < secp256k1 group order N",
+      "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+      "quotient": "0x4e24d810a0028ac4f9cd341148a96ecb847579230de6c649049bfb1cb14c3764",
+      "full_cnf_bad_clauses": 0,
+      "arithmetic_identity_match": true,
+      "Q_match": true,
+      "signature_r_match": true,
+      "planted_d_match_scored_after_recovery": true
+    }
+  ],
+  "general_rounds_claim": false,
+  "note": "Specialized word-arithmetic SAT shortcut plus gate completion; not a general residual-width result."
+}

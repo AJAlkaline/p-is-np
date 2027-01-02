@@ -1,0 +1,591 @@
+{
+  "status": "ALL_ROUNDS_RECOVERED_AND_VERIFIED",
+  "method": "exact_dependency_projection+complete_eight_bit_tree+forward_bit_residual_division+Q/r_gates",
+  "rounds_tested": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "rows": [
+    {
+      "rounds": 3,
+      "dependency": {
+        "rounds": 3,
+        "canonical_private": "d & 0xff (d[31] only)",
+        "canonical_public_z_bytes": 11,
+        "canonical_public_z_mask": "0xffffffffffffffffffffff000000000000000000000000000000000000000000",
+        "random_full_to_canonical_cases": 64,
+        "random_full_to_canonical_matches": 64,
+        "all_projection_checks_passed": true,
+        "sensitive_private_bytes_observed": [
+          31
+        ],
+        "sensitive_private_bytes_expected": [
+          31
+        ],
+        "private_dependency_matches_expected": true,
+        "sensitive_public_z_bytes_observed": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sensitive_public_z_bytes_expected": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "public_dependency_matches_expected": true
+      },
+      "recovery": {
+        "secret_branch_bits": 8,
+        "branch_order": "MSB_to_LSB_zero_then_one",
+        "branch_nodes": 255,
+        "leaves": 256,
+        "affine_divisions": 512,
+        "distinct_nonces_over_256_secret_bytes": 256,
+        "accepted_candidates": 1,
+        "matches": [
+          {
+            "candidate_secret_byte": 235,
+            "candidate_secret_bits_msb": "11101011",
+            "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+            "k_eff": "0x733155ee0fb15b2db3a9abbcaca392dd30e00a297b071d3d41d5053e3d56be59",
+            "quotient": "0xa4531cd42006071e0cc0f3c086909203ee567eee852301d1a0e7df8ecb830c7",
+            "nonce": "8cceaa11f04ea4d24c565443535c6d2189ced2bd344182fe7dfd594e92df82e8",
+            "secret_byte_consistent": true,
+            "arithmetic_identity_match": true,
+            "Q_match": true,
+            "signature_r_match": true
+          }
+        ]
+      },
+      "elapsed_seconds": 0.605930499965325,
+      "planted_d_match_scored_last": true
+    },
+    {
+      "rounds": 4,
+      "dependency": {
+        "rounds": 4,
+        "canonical_private": "d & 0xff (d[31] only)",
+        "canonical_public_z_bytes": 15,
+        "canonical_public_z_mask": "0xffffffffffffffffffffffffffffff0000000000000000000000000000000000",
+        "random_full_to_canonical_cases": 64,
+        "random_full_to_canonical_matches": 64,
+        "all_projection_checks_passed": true,
+        "sensitive_private_bytes_observed": [
+          31
+        ],
+        "sensitive_private_bytes_expected": [
+          31
+        ],
+        "private_dependency_matches_expected": true,
+        "sensitive_public_z_bytes_observed": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "sensitive_public_z_bytes_expected": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14
+        ],
+        "public_dependency_matches_expected": true
+      },
+      "recovery": {
+        "secret_branch_bits": 8,
+        "branch_order": "MSB_to_LSB_zero_then_one",
+        "branch_nodes": 255,
+        "leaves": 256,
+        "affine_divisions": 512,
+        "distinct_nonces_over_256_secret_bytes": 256,
+        "accepted_candidates": 1,
+        "matches": [
+          {
+            "candidate_secret_byte": 235,
+            "candidate_secret_bits_msb": "11101011",
+            "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+            "k_eff": "0x64be9c7a31494697a98f92cad4cd523c41f8d17995ba0f11119c25db3f12b3e6",
+            "quotient": "0xb15749cdbc41aafd8bbb5381c8a6a97797fb79913ba69c65950b9caaaa9f293",
+            "nonce": "9b416385ceb6b96856706d352b32adc278b60b6d198e912aae3638b191238d5b",
+            "secret_byte_consistent": true,
+            "arithmetic_identity_match": true,
+            "Q_match": true,
+            "signature_r_match": true
+          }
+        ]
+      },
+      "elapsed_seconds": 0.6944887000136077,
+      "planted_d_match_scored_last": true
+    },
+    {
+      "rounds": 5,
+      "dependency": {
+        "rounds": 5,
+        "canonical_private": "d & 0xff (d[31] only)",
+        "canonical_public_z_bytes": 19,
+        "canonical_public_z_mask": "0xffffffffffffffffffffffffffffffffffffff00000000000000000000000000",
+        "random_full_to_canonical_cases": 64,
+        "random_full_to_canonical_matches": 64,
+        "all_projection_checks_passed": true,
+        "sensitive_private_bytes_observed": [
+          31
+        ],
+        "sensitive_private_bytes_expected": [
+          31
+        ],
+        "private_dependency_matches_expected": true,
+        "sensitive_public_z_bytes_observed": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+        ],
+        "sensitive_public_z_bytes_expected": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18
+        ],
+        "public_dependency_matches_expected": true
+      },
+      "recovery": {
+        "secret_branch_bits": 8,
+        "branch_order": "MSB_to_LSB_zero_then_one",
+        "branch_nodes": 255,
+        "leaves": 256,
+        "affine_divisions": 512,
+        "distinct_nonces_over_256_secret_bytes": 256,
+        "accepted_candidates": 1,
+        "matches": [
+          {
+            "candidate_secret_byte": 235,
+            "candidate_secret_bits_msb": "11101011",
+            "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+            "k_eff": "0x210f26dc566aef26c1be0408c356673af9d7be3a40892434ccc80705d476b59b",
+            "quotient": "0x1f826a2263fbd1826622968cf352dd1bb095901703c30013ce97cab12ec890c8",
+            "nonce": "def0d923a99510d93e41fbf73ca998c3c0d71eac6ebf7c06f30a5786fbbf8ba6",
+            "secret_byte_consistent": true,
+            "arithmetic_identity_match": true,
+            "Q_match": true,
+            "signature_r_match": true
+          }
+        ]
+      },
+      "elapsed_seconds": 0.6574056000681594,
+      "planted_d_match_scored_last": true
+    },
+    {
+      "rounds": 6,
+      "dependency": {
+        "rounds": 6,
+        "canonical_private": "d & 0xff (d[31] only)",
+        "canonical_public_z_bytes": 23,
+        "canonical_public_z_mask": "0xffffffffffffffffffffffffffffffffffffffffffffff000000000000000000",
+        "random_full_to_canonical_cases": 64,
+        "random_full_to_canonical_matches": 64,
+        "all_projection_checks_passed": true,
+        "sensitive_private_bytes_observed": [
+          31
+        ],
+        "sensitive_private_bytes_expected": [
+          31
+        ],
+        "private_dependency_matches_expected": true,
+        "sensitive_public_z_bytes_observed": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22
+        ],
+        "sensitive_public_z_bytes_expected": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22
+        ],
+        "public_dependency_matches_expected": true
+      },
+      "recovery": {
+        "secret_branch_bits": 8,
+        "branch_order": "MSB_to_LSB_zero_then_one",
+        "branch_nodes": 255,
+        "leaves": 256,
+        "affine_divisions": 512,
+        "distinct_nonces_over_256_secret_bytes": 256,
+        "accepted_candidates": 1,
+        "matches": [
+          {
+            "candidate_secret_byte": 235,
+            "candidate_secret_bits_msb": "11101011",
+            "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+            "k_eff": "0xcc555488fbb0a4dc5744c9748061058072ea7329d7ed22ceb78f5e59696e2369",
+            "quotient": "0xad2142be7d224c191cec0e5ba057306a919f43b848f9bf802bf1b242c9ae008c",
+            "nonce": "cc555488fbb0a4dc5744c9748061058072ea7329d7ed22ceb78f5e59696e2369",
+            "secret_byte_consistent": true,
+            "arithmetic_identity_match": true,
+            "Q_match": true,
+            "signature_r_match": true
+          }
+        ]
+      },
+      "elapsed_seconds": 0.836767999920994,
+      "planted_d_match_scored_last": true
+    },
+    {
+      "rounds": 7,
+      "dependency": {
+        "rounds": 7,
+        "canonical_private": "d & 0xff (d[31] only)",
+        "canonical_public_z_bytes": 27,
+        "canonical_public_z_mask": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000",
+        "random_full_to_canonical_cases": 64,
+        "random_full_to_canonical_matches": 64,
+        "all_projection_checks_passed": true,
+        "sensitive_private_bytes_observed": [
+          31
+        ],
+        "sensitive_private_bytes_expected": [
+          31
+        ],
+        "private_dependency_matches_expected": true,
+        "sensitive_public_z_bytes_observed": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26
+        ],
+        "sensitive_public_z_bytes_expected": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26
+        ],
+        "public_dependency_matches_expected": true
+      },
+      "recovery": {
+        "secret_branch_bits": 8,
+        "branch_order": "MSB_to_LSB_zero_then_one",
+        "branch_nodes": 255,
+        "leaves": 256,
+        "affine_divisions": 512,
+        "distinct_nonces_over_256_secret_bytes": 256,
+        "accepted_candidates": 1,
+        "matches": [
+          {
+            "candidate_secret_byte": 235,
+            "candidate_secret_bits_msb": "11101011",
+            "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+            "k_eff": "0xf07162725a49eec962e89acc67b1244cbc52bba896541d960915e2bb74b2b533",
+            "quotient": "0x4c18c08bb33ac389f61c5e3527610888003bfd3a7bed13aa2a3d5826fca02ef6",
+            "nonce": "0f8e9d8da5b611369d176533984edbb1fe5c213e18f482a5b6bc7bd15b838c0e",
+            "secret_byte_consistent": true,
+            "arithmetic_identity_match": true,
+            "Q_match": true,
+            "signature_r_match": true
+          }
+        ]
+      },
+      "elapsed_seconds": 0.7637116000987589,
+      "planted_d_match_scored_last": true
+    },
+    {
+      "rounds": 8,
+      "dependency": {
+        "rounds": 8,
+        "canonical_private": "d & 0xff (d[31] only)",
+        "canonical_public_z_bytes": 31,
+        "canonical_public_z_mask": "0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff00",
+        "random_full_to_canonical_cases": 64,
+        "random_full_to_canonical_matches": 64,
+        "all_projection_checks_passed": true,
+        "sensitive_private_bytes_observed": [
+          31
+        ],
+        "sensitive_private_bytes_expected": [
+          31
+        ],
+        "private_dependency_matches_expected": true,
+        "sensitive_public_z_bytes_observed": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ],
+        "sensitive_public_z_bytes_expected": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30
+        ],
+        "public_dependency_matches_expected": true
+      },
+      "recovery": {
+        "secret_branch_bits": 8,
+        "branch_order": "MSB_to_LSB_zero_then_one",
+        "branch_nodes": 255,
+        "leaves": 256,
+        "affine_divisions": 512,
+        "distinct_nonces_over_256_secret_bytes": 256,
+        "accepted_candidates": 1,
+        "matches": [
+          {
+            "candidate_secret_byte": 235,
+            "candidate_secret_bits_msb": "11101011",
+            "recovered_d": "0x57800ad7f55f18285b3b2f241f173a5c17eb39527fe3bffe89ffe640bde008eb",
+            "k_eff": "0xf44c587c034c0048b0e237390455c2a50c173b4c6b40aca46603fe3519447059",
+            "quotient": "0xcd86e01813d37fbdebb2571c2601c4570c2d89b0b796657dd5d3bb9a57c163c2",
+            "nonce": "0bb3a783fcb3ffb74f1dc8c6fbaa3d59ae97a19a4407f39759ce6057b6f1d0e8",
+            "secret_byte_consistent": true,
+            "arithmetic_identity_match": true,
+            "Q_match": true,
+            "signature_r_match": true
+          }
+        ]
+      },
+      "elapsed_seconds": 0.7373798999469727,
+      "planted_d_match_scored_last": true
+    }
+  ],
+  "round9_boundary": {
+    "rounds": 9,
+    "eight_bit_private_projection_random_cases": 64,
+    "eight_bit_private_projection_matches": 0,
+    "eight_bit_projection_still_valid": false,
+    "sensitive_private_bytes_observed": [
+      0,
+      1,
+      2,
+      31
+    ],
+    "sensitive_private_bytes_expected": [
+      0,
+      1,
+      2,
+      31
+    ],
+    "private_dependency_matches_expected": true,
+    "direct_secret_bits_if_enumerated": 32,
+    "direct_secret_candidates_if_enumerated": 4294967296,
+    "recovery_attempted": false,
+    "reason": "round 9 reads W[8], introducing d[0], d[1], and d[2]"
+  },
+  "elapsed_seconds": 4.558013400062919,
+  "scope": {
+    "public_Q_and_r_recovery_checks": true,
+    "full_original_CNF_checked_at_every_round": false,
+    "full_64_round_claim": false,
+    "Q_only_ECDLP_claim": false,
+    "general_polynomial_time_claim": false
+  }
+}
