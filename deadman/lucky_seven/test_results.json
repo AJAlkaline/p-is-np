@@ -5,7 +5,7 @@
   },
   "parity_triangle": {
     "status": "UNSAT",
-    "method": "certified_block_unsat"
+    "method": "xor_linear_unsat"
   },
   "regular_obstruction": {
     "seed": 20261233,
@@ -42,28 +42,28 @@
       "nvars": 15,
       "clauses": 18,
       "status": "UNSAT",
-      "method": "certified_unit_conflict",
+      "method": "counting_unsat",
       "certified": true,
-      "steps": 12,
-      "max_new": 2,
-      "max_total": 18,
+      "steps": 0,
+      "max_new": 0,
+      "max_total": 0,
       "relaxed_steps": 0,
       "fallback": null,
-      "seconds": 0.033
+      "seconds": 0.001
     },
     {
       "holes": 3,
       "nvars": 30,
       "clauses": 40,
       "status": "UNSAT",
-      "method": "certified_block_unsat",
+      "method": "counting_unsat",
       "certified": true,
-      "steps": 27,
-      "max_new": 6,
-      "max_total": 40,
+      "steps": 0,
+      "max_new": 0,
+      "max_total": 0,
       "relaxed_steps": 0,
       "fallback": null,
-      "seconds": 0.531
+      "seconds": 0.002
     },
     {
       "holes": 4,
@@ -77,7 +77,7 @@
       "max_total": 90,
       "relaxed_steps": 10,
       "fallback": null,
-      "seconds": 13.536
+      "seconds": 10.85
     }
   ],
   "pigeonhole_relaxed_sat": {
